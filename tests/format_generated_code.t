@@ -1902,30 +1902,32 @@
   
   let _queens_one_cps =
    fun (_number_of_queens : int) ->
-    let rec _queens _number_of_queens =
-      let rec _place (_x, _qs) =
-        if _x > _number_of_queens then
-          coer_arrow coer_refl_ty (coer_return coer_refl_ty)
-            (fun (_ : unit -> solution computation) -> _qs)
-        else
-          let rec _choose _x =
-           fun (_x : unit -> solution computation) ->
-            begin match _x with
-            | RowsEmpty -> _x ()
-            | RowsCons (_x, _xs') ->
-                let _k =
-                 fun (_y : bool) ->
-                  if _y then _place (_x + 1, SolutionPlace ((_x, _x), _qs))
-                  else _choose _xs'
-                in
-                _k true (fun (_ : unit) -> _k false _x)
-            end
-          in
-          _choose (_available _number_of_queens _x _qs)
-      in
-      _place (1, SolutionEmpty)
-    in
-    _queens _number_of_queens (fun (() : unit) ->
+    (let rec _queens _number_of_queens =
+       let rec _place (_x, _qs) =
+         if _x > _number_of_queens then
+           coer_arrow coer_refl_ty (coer_return coer_refl_ty)
+             (fun (_ : unit -> solution computation) -> _qs)
+         else
+           let rec _choose _x =
+            fun (_x : unit -> solution computation) ->
+             begin match _x with
+             | RowsEmpty -> _x ()
+             | RowsCons (_x, _xs') ->
+                 let _k =
+                  fun (_y : bool) ->
+                   if _y then _place (_x + 1, SolutionPlace ((_x, _x), _qs))
+                   else _choose _xs'
+                 in
+                 _k true (fun (_ : unit) -> _k false _x)
+             end
+           in
+           _choose (_available _number_of_queens _x _qs)
+       in
+       _place (1, SolutionEmpty)
+     in
+     Value (_queens _number_of_queens))
+    >>= fun _b ->
+    _b (fun (() : unit) ->
         Call
           (Fail, (), fun (_y : empty) -> Value (match _y with _ -> assert false)))
   
