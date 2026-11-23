@@ -2262,23 +2262,6 @@
   let many1 = _many1
   
   let rec _expr _x =
-    let rec _term _x =
-      let _factor =
-       fun (_x : unit) ->
-        call (Decide ()) (fun (_y : bool) ->
-            if _y then _many1 () >>= fun _i -> _toNum _i
-            else
-              call (Symbol "(") (fun (_y : string) ->
-                  _expr () >>= fun _j ->
-                  call (Symbol ")") (fun (_y : string) -> value _j)))
-      in
-      call (Decide ()) (fun (_y : bool) ->
-          if _y then
-            _factor () >>= fun _i ->
-            call (Symbol "*") (fun (_y : string) ->
-                _term () >>= fun _j -> value (_i * _j))
-          else _factor ())
-    in
     call (Decide ()) (fun (_y : bool) ->
         if _y then
           _term () >>= fun _i ->
@@ -2286,80 +2269,76 @@
               _expr () >>= fun _j -> value (_i + _j))
         else _term ())
   
-  let expr = _expr
+  and _term _x =
+    call (Decide ()) (fun (_y : bool) ->
+        if _y then
+          _factor () >>= fun _i ->
+          call (Symbol "*") (fun (_y : string) ->
+              _term () >>= fun _j -> value (_i * _j))
+        else _factor ())
+  
+  and _factor _x =
+    call (Decide ()) (fun (_y : bool) ->
+        if _y then _many1 () >>= fun _i -> _toNum _i
+        else
+          call (Symbol "(") (fun (_y : string) ->
+              _expr () >>= fun _j ->
+              call (Symbol ")") (fun (_y : string) -> value _j)))
+  
+  let expr, term, factor = (_expr, _term, _factor)
+  
+  let rec _handled_many1 (_x, _k) =
+    let rec _checkNums _x =
+      begin match _x with
+      | [] ->
+          call (Fail ()) (fun (_y : empty) ->
+              (match _y with _ -> assert false) >>= fun _x ->
+              call (Decide ()) (fun (_y : bool) ->
+                  if _y then
+                    _handled_many1
+                      ( (),
+                        fun (_xs : string list) ->
+                          begin match _x :: [] with
+                          | [] -> value _xs
+                          | _x :: _xs -> value (_x :: _op (* @ *) _xs _xs)
+                          end
+                          >>= fun _y -> _k _y )
+                  else
+                    let _xs = [] in
+                    begin match _x :: [] with
+                    | [] -> value _xs
+                    | _x :: _xs -> value (_x :: _op (* @ *) _xs _xs)
+                    end
+                    >>= fun _y -> _k _y))
+      | _x :: _xs ->
+          call (Decide ()) (fun (_y : bool) ->
+              if _y then
+                value (fun (_s : string list) ->
+                    begin match _s with
+                    | [] -> _fail ()
+                    | _x :: _xs ->
+                        if _x = _x then
+                          call (Decide ()) (fun (_y : bool) ->
+                              (if _y then
+                                 _handled_many1
+                                   ( (),
+                                     fun (_xs : string list) ->
+                                       _k (_x :: _op (* @ *) [] _xs) )
+                               else _k (_x :: _op (* @ *) [] []))
+                              >>= fun _b -> _b _xs)
+                        else _fail ()
+                    end)
+              else _checkNums _xs)
+      end
+    in
+    _checkNums [ "0"; "1"; "2"; "3"; "4"; "5"; "6"; "7"; "8"; "9" ]
+  
+  let _handled_many1 = _handled_many1
   
   let rec _handled_expr (_x, _k) =
     call (Decide ()) (fun (_y : bool) ->
         if _y then
-          let rec _term (_x, _k) =
-            let _factor =
-             fun (_x : unit) ->
-              call (Decide ()) (fun (_y : bool) ->
-                  if _y then _many1 () >>= fun _i -> _toNum _i
-                  else
-                    call (Symbol "(") (fun (_y : string) ->
-                        _expr () >>= fun _j ->
-                        call (Symbol ")") (fun (_y : string) -> value _j)))
-            in
-            call (Decide ()) (fun (_y : bool) ->
-                if _y then
-                  (handler
-                     {
-                       value_clause =
-                         (fun (_i : int) ->
-                           value (fun (_s : string list) ->
-                               begin match _s with
-                               | [] -> _fail ()
-                               | _x :: _xs ->
-                                   if "*" = _x then
-                                     _term ((), fun (_j : int) -> _k (_i * _j))
-                                     >>= fun _b -> _b _xs
-                                   else _fail ()
-                               end));
-                       effect_clauses =
-                         (fun (type c)
-                           (op : c Effect.t)
-                           (k : (c, _) continuation)
-                         ->
-                           match op with
-                           | Symbol (_c : string) ->
-                               let _k y = resume_copy k y in
-                               value (fun (_s : string list) ->
-                                   begin match _s with
-                                   | [] -> _fail ()
-                                   | _x :: _xs ->
-                                       if _c = _x then _k _x >>= fun _b -> _b _xs
-                                       else _fail ()
-                                   end)
-                           | _ -> forward op k);
-                     }
-                     (fun (_x : string list -> int computation) -> value _x))
-                    (fun () -> _factor ())
-                else
-                  (handler
-                     {
-                       value_clause = (fun (_y : int) -> _k _y);
-                       effect_clauses =
-                         (fun (type c)
-                           (op : c Effect.t)
-                           (k : (c, _) continuation)
-                         ->
-                           match op with
-                           | Symbol (_c : string) ->
-                               let _k y = resume_copy k y in
-                               value (fun (_s : string list) ->
-                                   begin match _s with
-                                   | [] -> _fail ()
-                                   | _x :: _xs ->
-                                       if _c = _x then _k _x >>= fun _b -> _b _xs
-                                       else _fail ()
-                                   end)
-                           | _ -> forward op k);
-                     }
-                     (fun (_x : string list -> int computation) -> value _x))
-                    (fun () -> _factor ()))
-          in
-          _term
+          _handled_term
             ( (),
               fun (_i : int) ->
                 value (fun (_s : string list) ->
@@ -2371,115 +2350,229 @@
                           >>= fun _b -> _b _xs
                         else _fail ()
                     end) )
-        else
-          let rec _term (_x, _k) =
-            let _factor =
-             fun (_x : unit) ->
-              call (Decide ()) (fun (_y : bool) ->
-                  if _y then _many1 () >>= fun _i -> _toNum _i
-                  else
-                    call (Symbol "(") (fun (_y : string) ->
-                        _expr () >>= fun _j ->
-                        call (Symbol ")") (fun (_y : string) -> value _j)))
-            in
-            call (Decide ()) (fun (_y : bool) ->
-                if _y then
-                  (handler
-                     {
-                       value_clause =
-                         (fun (_i : int) ->
-                           value (fun (_s : string list) ->
-                               begin match _s with
-                               | [] -> _fail ()
-                               | _x :: _xs ->
-                                   if "*" = _x then
-                                     _term ((), fun (_j : int) -> _k (_i * _j))
-                                     >>= fun _b -> _b _xs
-                                   else _fail ()
-                               end));
-                       effect_clauses =
-                         (fun (type c)
-                           (op : c Effect.t)
-                           (k : (c, _) continuation)
-                         ->
-                           match op with
-                           | Symbol (_c : string) ->
-                               let _k y = resume_copy k y in
-                               value (fun (_s : string list) ->
-                                   begin match _s with
-                                   | [] -> _fail ()
-                                   | _x :: _xs ->
-                                       if _c = _x then _k _x >>= fun _b -> _b _xs
-                                       else _fail ()
-                                   end)
-                           | _ -> forward op k);
-                     }
-                     (fun (_x : string list -> int computation) -> value _x))
-                    (fun () -> _factor ())
-                else
-                  (handler
-                     {
-                       value_clause = (fun (_y : int) -> _k _y);
-                       effect_clauses =
-                         (fun (type c)
-                           (op : c Effect.t)
-                           (k : (c, _) continuation)
-                         ->
-                           match op with
-                           | Symbol (_c : string) ->
-                               let _k y = resume_copy k y in
-                               value (fun (_s : string list) ->
-                                   begin match _s with
-                                   | [] -> _fail ()
-                                   | _x :: _xs ->
-                                       if _c = _x then _k _x >>= fun _b -> _b _xs
-                                       else _fail ()
-                                   end)
-                           | _ -> forward op k);
-                     }
-                     (fun (_x : string list -> int computation) -> value _x))
-                    (fun () -> _factor ()))
-          in
-          _term ((), fun (_y : int) -> _k _y))
+        else _handled_term ((), fun (_y : int) -> _k _y))
   
-  let _handled_expr = _handled_expr
+  and _handled_term (_x, _k) =
+    call (Decide ()) (fun (_y : bool) ->
+        if _y then
+          _handled_factor
+            ( (),
+              fun (_i : int) ->
+                value (fun (_s : string list) ->
+                    begin match _s with
+                    | [] -> _fail ()
+                    | _x :: _xs ->
+                        if "*" = _x then
+                          _handled_term ((), fun (_j : int) -> _k (_i * _j))
+                          >>= fun _b -> _b _xs
+                        else _fail ()
+                    end) )
+        else _handled_factor ((), fun (_y : int) -> _k _y))
+  
+  and _handled_factor (_x, _k) =
+    call (Decide ()) (fun (_y : bool) ->
+        if _y then
+          _handled_many1
+            ( (),
+              fun (_i : string list) ->
+                let rec _handled_parseNum (_l, _v) =
+                  begin match _l with
+                  | [] -> value _v
+                  | _x :: _xs ->
+                      begin match _x with
+                      | "0" -> _parseNum (_xs, _createNumber (_v, 0))
+                      | "1" -> _parseNum (_xs, _createNumber (_v, 1))
+                      | "2" -> _parseNum (_xs, _createNumber (_v, 2))
+                      | "3" -> _parseNum (_xs, _createNumber (_v, 3))
+                      | "4" -> _parseNum (_xs, _createNumber (_v, 4))
+                      | "5" -> _parseNum (_xs, _createNumber (_v, 5))
+                      | "6" -> _parseNum (_xs, _createNumber (_v, 6))
+                      | "7" -> _parseNum (_xs, _createNumber (_v, 7))
+                      | "8" -> _parseNum (_xs, _createNumber (_v, 8))
+                      | "9" -> _parseNum (_xs, _createNumber (_v, 9))
+                      | _ -> _fail ()
+                      end
+                  end
+                  >>= fun _y -> _k _y
+                in
+                _handled_parseNum (_i, 0) )
+        else
+          value (fun (_s : string list) ->
+              begin match _s with
+              | [] -> _fail ()
+              | _x :: _xs ->
+                  if "(" = _x then
+                    _handled_expr
+                      ( (),
+                        fun (_j : int) ->
+                          value (fun (_s : string list) ->
+                              begin match _s with
+                              | [] -> _fail ()
+                              | _x :: _xs ->
+                                  if ")" = _x then _k _j >>= fun _b -> _b _xs
+                                  else _fail ()
+                              end) )
+                    >>= fun _b -> _b _xs
+                  else _fail ()
+              end))
+  
+  let _handled_expr, _handled_term, _handled_factor =
+    (_handled_expr, _handled_term, _handled_factor)
+  
+  let rec _handled_expr ((_x, _k), _k) =
+    let _k =
+     fun (_y : bool) ->
+      if _y then
+        _handled_term
+          ( ( (),
+              fun (_i : int) ->
+                value (fun (_s : string list) ->
+                    begin match _s with
+                    | [] -> _fail ()
+                    | _x :: _xs ->
+                        if "+" = _x then
+                          _handled_expr ((), fun (_j : int) -> _k (_i + _j))
+                          >>= fun _b -> _b _xs
+                        else _fail ()
+                    end) ),
+            fun (_y : string list -> int computation) -> _k _y )
+      else
+        _handled_term
+          ( ((), fun (_y : int) -> _k _y),
+            fun (_y : string list -> int computation) -> _k _y )
+    in
+    _op (* @ *) (_k true) (_k false)
+  
+  and _handled_term ((_x, _k), _k) =
+    let _k =
+     fun (_y : bool) ->
+      if _y then
+        _handled_factor
+          ( ( (),
+              fun (_i : int) ->
+                value (fun (_s : string list) ->
+                    begin match _s with
+                    | [] -> _fail ()
+                    | _x :: _xs ->
+                        if "*" = _x then
+                          _handled_term ((), fun (_j : int) -> _k (_i * _j))
+                          >>= fun _b -> _b _xs
+                        else _fail ()
+                    end) ),
+            fun (_y : string list -> int computation) -> _k _y )
+      else
+        _handled_factor
+          ( ((), fun (_y : int) -> _k _y),
+            fun (_y : string list -> int computation) -> _k _y )
+    in
+    _op (* @ *) (_k true) (_k false)
+  
+  and _handled_factor ((_x, _k), _k) =
+    let _k =
+     fun (_y : bool) ->
+      if _y then
+        let rec _handled_many1 (_x, _k) =
+          let rec _checkNums _x =
+            begin match _x with
+            | [] -> []
+            | _x :: _xs ->
+                let _k =
+                 fun (_y : bool) ->
+                  if _y then
+                    _k (fun (_s : string list) ->
+                        begin match _s with
+                        | [] -> _fail ()
+                        | _x :: _xs ->
+                            if _x = _x then
+                              call (Decide ()) (fun (_y : bool) ->
+                                  (if _y then
+                                     _handled_many1
+                                       ( (),
+                                         fun (_xs : string list) ->
+                                           _k (_x :: _op (* @ *) [] _xs) )
+                                   else _k (_x :: _op (* @ *) [] []))
+                                  >>= fun _b -> _b _xs)
+                            else _fail ()
+                        end)
+                  else _checkNums _xs
+                in
+                _op (* @ *) (_k true) (_k false)
+            end
+          in
+          _checkNums [ "0"; "1"; "2"; "3"; "4"; "5"; "6"; "7"; "8"; "9" ]
+        in
+        _handled_many1
+          ( (),
+            fun (_i : string list) ->
+              let rec _handled_parseNum (_l, _v) =
+                begin match _l with
+                | [] -> value _v
+                | _x :: _xs ->
+                    begin match _x with
+                    | "0" -> _parseNum (_xs, _createNumber (_v, 0))
+                    | "1" -> _parseNum (_xs, _createNumber (_v, 1))
+                    | "2" -> _parseNum (_xs, _createNumber (_v, 2))
+                    | "3" -> _parseNum (_xs, _createNumber (_v, 3))
+                    | "4" -> _parseNum (_xs, _createNumber (_v, 4))
+                    | "5" -> _parseNum (_xs, _createNumber (_v, 5))
+                    | "6" -> _parseNum (_xs, _createNumber (_v, 6))
+                    | "7" -> _parseNum (_xs, _createNumber (_v, 7))
+                    | "8" -> _parseNum (_xs, _createNumber (_v, 8))
+                    | "9" -> _parseNum (_xs, _createNumber (_v, 9))
+                    | _ -> _fail ()
+                    end
+                end
+                >>= fun _y -> _k _y
+              in
+              _handled_parseNum (_i, 0) )
+      else
+        _k (fun (_s : string list) ->
+            begin match _s with
+            | [] -> _fail ()
+            | _x :: _xs ->
+                if "(" = _x then
+                  _handled_expr
+                    ( (),
+                      fun (_j : int) ->
+                        value (fun (_s : string list) ->
+                            begin match _s with
+                            | [] -> _fail ()
+                            | _x :: _xs ->
+                                if ")" = _x then _k _j >>= fun _b -> _b _xs
+                                else _fail ()
+                            end) )
+                  >>= fun _b -> _b _xs
+                else _fail ()
+            end)
+    in
+    _op (* @ *) (_k true) (_k false)
+  
+  let _handled_expr, _handled_term, _handled_factor =
+    (_handled_expr, _handled_term, _handled_factor)
   
   let _parseTest =
    fun (() : unit) ->
-    (closed_handler
-       {
-         value_clause =
-           (fun (_x : string list -> int computation) ->
-             (closed_handler
-                {
-                  value_clause = (fun (_x : int) -> _x :: []);
-                  effect_clauses =
-                    (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
-                      match op with
-                      | Decide (_ : unit) ->
-                          let _k y = resume_copy k y in
-                          _op (* @ *) (_k true) (_k false)
-                      | Fail (_ : unit) -> []
-                      | _ -> assert false);
-                }
-                (fun (_x : int list) -> _x)) (fun () ->
-                 _x [ "4"; "3"; "*"; "("; "3"; "+"; "3"; ")" ]));
-         effect_clauses =
-           (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
-             match op with
-             | Decide (_ : unit) ->
-                 let _k y = resume_copy k y in
-                 _op (* @ *) (_k true) (_k false)
-             | Fail (_ : unit) -> []
-             | _ -> assert false);
-       }
-       (fun (_x : int list) -> _x)) (fun () ->
-        _handled_expr
-          ( (),
-            fun (_y : int) ->
-              value (fun (_s : string list) ->
-                  begin match _s with [] -> value _y | _ -> _fail ()
-                  end) ))
+    _handled_expr
+      ( ( (),
+          fun (_y : int) ->
+            value (fun (_s : string list) ->
+                begin match _s with [] -> value _y | _ -> _fail ()
+                end) ),
+        fun (_x : string list -> int computation) ->
+          (closed_handler
+             {
+               value_clause = (fun (_x : int) -> _x :: []);
+               effect_clauses =
+                 (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+                   match op with
+                   | Decide (_ : unit) ->
+                       let _k y = resume_copy k y in
+                       _op (* @ *) (_k true) (_k false)
+                   | Fail (_ : unit) -> []
+                   | _ -> assert false);
+             }
+             (fun (_x : int list) -> _x)) (fun () ->
+              _x [ "4"; "3"; "*"; "("; "3"; "+"; "3"; ")" ]) )
   
   let parseTest = _parseTest
   let _x = _parseTest ()
