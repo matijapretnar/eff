@@ -255,10 +255,7 @@
     let rec _init _x (_acc : intlist) =
       if _x = 0 then _acc else _init (_x - 1) (Lst (_x, _acc))
     in
-    let ____l =
-      let _acc = End in
-      if _n = 0 then _acc else _init (_n - 1) (Lst (_n, _acc))
-    in
+    let ____l = _init _n End in
     let rec _place (_x, _qs) =
       if _x = _n + 1 then Some _qs
       else
@@ -768,7 +765,7 @@
   _top_handler (fun () ->
       value
         (let rec _g _x = if _x = 0 then 1 else _g (_x - 1) in
-         if 5 = 0 then 1 else _g (5 - 1)))
+         _g 5))
   ======================================================================
   codegen/handler_beta_reduction.eff
   ----------------------------------------------------------------------
@@ -1359,20 +1356,18 @@
       if _x = 0 then value _s
       else call (Op _x) (fun (_y : unit) -> _loop (_x - 1) _s)
     in
-    if _n = 0 then 0
-    else
-      (closed_handler
-         {
-           value_clause = (fun (_id : int) -> _id);
-           effect_clauses =
-             (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
-               match op with
-               | Op (_x : int) ->
-                   let _k y = resume k y in
-                   _k ()
-               | _ -> assert false);
-         }
-         (fun (_x : int) -> _x)) (fun () -> _loop (_n - 1) 0)
+    (closed_handler
+       {
+         value_clause = (fun (_id : int) -> _id);
+         effect_clauses =
+           (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+             match op with
+             | Op (_x : int) ->
+                 let _k y = resume k y in
+                 _k ()
+             | _ -> assert false);
+       }
+       (fun (_x : int) -> _x)) (fun () -> _loop _n 0)
   
   let test = _test
   let _x = _test 3
@@ -2297,19 +2292,9 @@
                   if _y then
                     _handled_many1
                       ( (),
-                        fun (_xs : string list) ->
-                          begin match _x :: [] with
-                          | [] -> value _xs
-                          | _x :: _xs -> value (_x :: _op (* @ *) _xs _xs)
-                          end
-                          >>= fun _y -> _k _y )
-                  else
-                    let _xs = [] in
-                    begin match _x :: [] with
-                    | [] -> value _xs
-                    | _x :: _xs -> value (_x :: _op (* @ *) _xs _xs)
-                    end
-                    >>= fun _y -> _k _y))
+                        fun (_xs : string list) -> _k (_op (* @ *) (_x :: []) _xs)
+                      )
+                  else _k (_op (* @ *) (_x :: []) [])))
       | _x :: _xs ->
           call (Decide ()) (fun (_y : bool) ->
               if _y then
@@ -2323,8 +2308,8 @@
                                  _handled_many1
                                    ( (),
                                      fun (_xs : string list) ->
-                                       _k (_x :: _op (* @ *) [] _xs) )
-                               else _k (_x :: _op (* @ *) [] []))
+                                       _k (_op (* @ *) (_x :: []) _xs) )
+                               else _k (_op (* @ *) (_x :: []) []))
                               >>= fun _b -> _b _xs)
                         else _fail ()
                     end)
@@ -2373,29 +2358,7 @@
     call (Decide ()) (fun (_y : bool) ->
         if _y then
           _handled_many1
-            ( (),
-              fun (_i : string list) ->
-                let rec _handled_parseNum (_l, _v) =
-                  begin match _l with
-                  | [] -> value _v
-                  | _x :: _xs ->
-                      begin match _x with
-                      | "0" -> _parseNum (_xs, _createNumber (_v, 0))
-                      | "1" -> _parseNum (_xs, _createNumber (_v, 1))
-                      | "2" -> _parseNum (_xs, _createNumber (_v, 2))
-                      | "3" -> _parseNum (_xs, _createNumber (_v, 3))
-                      | "4" -> _parseNum (_xs, _createNumber (_v, 4))
-                      | "5" -> _parseNum (_xs, _createNumber (_v, 5))
-                      | "6" -> _parseNum (_xs, _createNumber (_v, 6))
-                      | "7" -> _parseNum (_xs, _createNumber (_v, 7))
-                      | "8" -> _parseNum (_xs, _createNumber (_v, 8))
-                      | "9" -> _parseNum (_xs, _createNumber (_v, 9))
-                      | _ -> _fail ()
-                      end
-                  end
-                  >>= fun _y -> _k _y
-                in
-                _handled_parseNum (_i, 0) )
+            ((), fun (_i : string list) -> _parseNum (_i, 0) >>= fun _y -> _k _y)
         else
           value (fun (_s : string list) ->
               begin match _s with
@@ -2489,8 +2452,8 @@
                                      _handled_many1
                                        ( (),
                                          fun (_xs : string list) ->
-                                           _k (_x :: _op (* @ *) [] _xs) )
-                                   else _k (_x :: _op (* @ *) [] []))
+                                           _k (_op (* @ *) (_x :: []) _xs) )
+                                   else _k (_op (* @ *) (_x :: []) []))
                                   >>= fun _b -> _b _xs)
                             else _fail ()
                         end)
@@ -2502,29 +2465,7 @@
           _checkNums [ "0"; "1"; "2"; "3"; "4"; "5"; "6"; "7"; "8"; "9" ]
         in
         _handled_many1
-          ( (),
-            fun (_i : string list) ->
-              let rec _handled_parseNum (_l, _v) =
-                begin match _l with
-                | [] -> value _v
-                | _x :: _xs ->
-                    begin match _x with
-                    | "0" -> _parseNum (_xs, _createNumber (_v, 0))
-                    | "1" -> _parseNum (_xs, _createNumber (_v, 1))
-                    | "2" -> _parseNum (_xs, _createNumber (_v, 2))
-                    | "3" -> _parseNum (_xs, _createNumber (_v, 3))
-                    | "4" -> _parseNum (_xs, _createNumber (_v, 4))
-                    | "5" -> _parseNum (_xs, _createNumber (_v, 5))
-                    | "6" -> _parseNum (_xs, _createNumber (_v, 6))
-                    | "7" -> _parseNum (_xs, _createNumber (_v, 7))
-                    | "8" -> _parseNum (_xs, _createNumber (_v, 8))
-                    | "9" -> _parseNum (_xs, _createNumber (_v, 9))
-                    | _ -> _fail ()
-                    end
-                end
-                >>= fun _y -> _k _y
-              in
-              _handled_parseNum (_i, 0) )
+          ((), fun (_i : string list) -> _parseNum (_i, 0) >>= fun _y -> _k _y)
       else
         _k (fun (_s : string list) ->
             begin match _s with
@@ -4631,16 +4572,12 @@
                {
                  value_clause =
                    (fun (_b : intlist) ->
+                     let _b = _op (* @ *) _b in
                      (closed_handler
                         {
                           value_clause =
                             (fun (_b : intlist) ->
-                              let _y =
-                                begin match _b with
-                                | Nil -> _b
-                                | Cons (_x, _xs) -> Cons (_x, _op (* @ *) _xs _b)
-                                end
-                              in
+                              let _y = _b _b in
                               fun (_ : intlist) -> _y);
                           effect_clauses =
                             (fun (type c)
@@ -4749,17 +4686,12 @@
                        {
                          value_clause =
                            (fun (_b : intlist) ->
+                             let _b = _op (* @ *) _b in
                              (closed_handler
                                 {
                                   value_clause =
                                     (fun (_b : intlist) ->
-                                      let _y =
-                                        begin match _b with
-                                        | Nil -> _b
-                                        | Cons (_x, _xs) ->
-                                            Cons (_x, _op (* @ *) _xs _b)
-                                        end
-                                      in
+                                      let _y = _b _b in
                                       fun (_ : intlist) -> _y);
                                   effect_clauses =
                                     (fun (type c)
@@ -4858,17 +4790,12 @@
                   {
                     value_clause =
                       (fun (_b : intlist) ->
+                        let _b = _op (* @ *) _b in
                         (closed_handler
                            {
                              value_clause =
                                (fun (_b : intlist) ->
-                                 let _y =
-                                   begin match _b with
-                                   | Nil -> _b
-                                   | Cons (_x, _xs) ->
-                                       Cons (_x, _op (* @ *) _xs _b)
-                                   end
-                                 in
+                                 let _y = _b _b in
                                  fun (_ : int) -> _y);
                              effect_clauses =
                                (fun (type c)
@@ -4973,17 +4900,12 @@
                           {
                             value_clause =
                               (fun (_b : intlist) ->
+                                let _b = _op (* @ *) _b in
                                 (closed_handler
                                    {
                                      value_clause =
                                        (fun (_b : intlist) ->
-                                         let _y =
-                                           begin match _b with
-                                           | Nil -> _b
-                                           | Cons (_x, _xs) ->
-                                               Cons (_x, _op (* @ *) _xs _b)
-                                           end
-                                         in
+                                         let _y = _b _b in
                                          fun (_ : int) -> _y);
                                      effect_clauses =
                                        (fun (type c)
