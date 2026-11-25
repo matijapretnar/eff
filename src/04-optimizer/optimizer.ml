@@ -276,57 +276,71 @@ let handles_operations (hnd : Term.handler_clauses) =
    inside a function body. Replacing [with H handle f w] by [g' w] is correct
    in any context where [g'] is in scope. *)
 
+(* A call [f v] of a variable [f], which gives [f] and [v] *)
+let call_of_var comp =
+  match comp.term with
+  | Term.Apply (({ term = Term.Var _; _ } as f), v) -> Some (f, v)
+  | _ -> None
+
 (* [rec g p1. ret λp2. M] *)
 let two_params p1 p2 body =
   Term.abstraction (p1, Term.value (Term.lambda (Term.abstraction (p2, body))))
 
-(* The type of a specialisation of a function with argument type [ty_arg]
-   under a handler of type [hnd_ty]. In [Varying] mode, it also takes the
-   return clause. *)
-let specialisation_ty mode hnd_ty ty_arg =
+(* The type of a specialisation of a function with the argument type [ty]
+   under a handler of type [hnd_ty]. In [Varying] mode it also takes the
+   return clause, curried. *)
+let specialisation_ty mode hnd_ty ty =
   let (ty_in, _), drty_out = hnd_ty in
   match mode with
-  | Fixed -> Type.arrow (ty_arg, drty_out)
+  | Fixed -> Type.arrow (ty, drty_out)
   | Varying ->
       Type.arrow
-        ( ty_arg,
-          Type.pure_ty (Type.arrow (Type.arrow (ty_in, drty_out), drty_out)) )
+        (ty, Type.pure_ty (Type.arrow (Type.arrow (ty_in, drty_out), drty_out)))
 
-(* The call [g' w k] of a [Varying] specialisation. [g' w] is pure, so it gets
-   the dirt of the call before the sequence. *)
-let varying_call g' w k =
-  match g'.ty.term with
-  | Type.Arrow (_, (ty_h, _)) -> (
-      match ty_h.term with
-      | Type.Arrow (_, (_, drt)) ->
-          let h_pat, h_var = Term.fresh_variable "h" ty_h in
-          let coer =
-            TyCoercion.bangCoercion
-              (TyCoercion.reflTy ty_h, DirtCoercion.empty drt)
-          in
-          Term.bind
-            ( Term.castComp (Term.apply (g', w), coer),
-              Term.abstraction (h_pat, Term.apply (h_var, k)) )
-      | _ -> assert false)
-  | _ -> assert false
+(* The call of a specialisation [g'] in [mode] with the argument [v] and, in
+   [Varying] mode, the return clause [k]. There, [g' v] is pure, so it gets the
+   dirt of [g' v k] before the sequence. *)
+let specialised_call mode g' v k =
+  let c = Term.apply (g', v) in
+  match mode with
+  | Fixed -> c
+  | Varying ->
+      let ty_h, _ = c.ty in
+      let drt =
+        match ty_h.term with
+        | Type.Arrow (_, (_, drt)) -> drt
+        | _ -> assert false
+      in
+      let h_pat, h_var = Term.fresh_variable "h" ty_h in
+      let coer =
+        TyCoercion.bangCoercion (TyCoercion.reflTy ty_h, DirtCoercion.empty drt)
+      in
+      Term.bind
+        ( Term.castComp (c, coer),
+          Term.abstraction (h_pat, Term.apply (h_var, k)) )
 
 let extract mode hnd f g' ~left =
+  let call_of_f comp =
+    match call_of_var comp with
+    | Some ({ term = Term.Var { variable; _ }; _ }, w) when variable = f ->
+        Some w
+    | _ -> None
+  in
   let rec extract_comp comp =
     match comp.term with
-    | Term.Handle
-        ( { term = Term.Handler h'; _ },
-          { term = Term.Apply ({ term = Term.Var { variable; _ }; _ }, w); _ }
-        )
-      when variable = f && Term.same_operation_clauses h' hnd -> (
+    | Term.Handle ({ term = Term.Handler h'; _ }, c)
+      when Term.same_operation_clauses h' hnd && call_of_f c <> None -> (
+        let w = Option.get (call_of_f c) in
         let fits mode =
           Type.equal_ty g'.ty (specialisation_ty mode h'.ty w.ty)
         in
         match mode with
         | Fixed when Term.same_return_clause h' hnd && fits Fixed ->
-            Term.apply (g', w)
+            specialised_call Fixed g' w g'
         | Varying ->
             if fits Varying then
-              varying_call g' w (Term.lambda (extract_abs h'.term.value_clause))
+              specialised_call Varying g' w
+                (Term.lambda (extract_abs h'.term.value_clause))
             else comp
         | Fixed ->
             left := true;
@@ -416,7 +430,7 @@ let top_definition state x =
    being built for a handler with the operation clauses of [hnd], if a handled
    call [with hnd handle x v] can go to it. A call that could go to a [Fixed]
    one only with another return clause marks it as [left] instead. *)
-let building_specialisation state hnd x instantiation comp =
+let building_specialisation state hnd x instantiation (v : Term.expression) =
   let matching entry =
     entry.original = x
     && entry.instantiation = instantiation
@@ -425,11 +439,8 @@ let building_specialisation state hnd x instantiation comp =
   in
   match List.find_opt matching !(state.specialisations) with
   | Some { mode; result = Building b; handler; _ } -> (
-      let v_ty =
-        match comp.term with Term.Apply (_, v) -> v.ty | _ -> assert false
-      in
       let fits mode =
-        Type.equal_ty b.name_var.ty (specialisation_ty mode hnd.ty v_ty)
+        Type.equal_ty b.name_var.ty (specialisation_ty mode hnd.ty v.ty)
       in
       match mode with
       | Fixed when Term.same_return_clause handler hnd ->
@@ -629,56 +640,67 @@ and bind_abstraction state { term = pat, comp; _ } bind =
   Term.abstraction (pat, bind_computation state comp bind)
 
 and handle_computation state hnd comp =
+  match handle_call state hnd comp with
+  | Some comp' -> comp'
+  | None -> handle_other state hnd comp
+
+(* Inline-Top and With-Rec-Fun for a handled call [x v] *)
+and handle_call state hnd comp =
+  match call_of_var comp with
+  | Some ({ term = Term.Var { variable = x; instantiation; _ }; _ }, v) -> (
+      match building_specialisation state hnd x instantiation v with
+      | Some (mode, name_var) ->
+          Some
+            (specialised_call mode name_var v
+               (Term.lambda hnd.term.value_clause))
+      | None -> (
+          match top_definition state x with
+          | Some (TopValue _)
+            when state.fuel > 0 && may_specialise state x hnd
+                 && state.config.handler_reductions -> (
+              (* Inline-Top, so that With-Fun or With-Rec-Fun applies. The
+                 guard is that of With-Rec-Fun, also for a non-recursive [x],
+                 so that it stops a cycle through top-level definitions, such
+                 as [many1] calling [many many1]. *)
+              let state' = specialising_under state x hnd in
+              match expand_top_application state x instantiation v with
+              | Some comp' ->
+                  Some
+                    (handle_computation state' hnd
+                       (optimize_computation state' comp'))
+              | None -> assert false)
+          | Some (TopRec abs)
+            when state.fuel > 0 && may_specialise state x hnd
+                 && state.config.specialize_functions && handles_operations hnd
+                 && Type.equal_dirty comp.ty (fst hnd.ty) -> (
+              match join_group state hnd x instantiation abs v with
+              | `Joined -> Some (handle_computation state hnd comp)
+              | `Abandoned -> Some (Term.handle (Term.handler hnd, comp))
+              | `Other ->
+                  Some
+                    (with_rec_fun
+                       (specialising_under state x hnd)
+                       hnd x
+                       (Term.apply_sub_abs instantiation abs)
+                       v ~top:(Some instantiation)))
+          | None -> (
+              match Assoc.lookup x state.rec_functions with
+              | Some abs
+                when state.config.specialize_functions && handles_operations hnd
+                     && may_specialise state x hnd
+                     && Type.equal_dirty comp.ty (fst hnd.ty) ->
+                  Some
+                    (with_rec_fun
+                       (specialising_under state x hnd)
+                       hnd x
+                       (Term.apply_sub_abs instantiation abs)
+                       v ~top:None)
+              | _ -> None)
+          | _ -> None))
+  | _ -> None
+
+and handle_other state hnd comp =
   match comp.term with
-  | Term.Apply ({ term = Term.Var { variable = x; instantiation; _ }; _ }, v)
-    when building_specialisation state hnd x instantiation comp <> None -> (
-      match building_specialisation state hnd x instantiation comp with
-      | Some (Fixed, name_var) -> Term.apply (name_var, v)
-      | Some (Varying, name_var) ->
-          varying_call name_var v (Term.lambda hnd.term.value_clause)
-      | None -> assert false)
-  | Term.Apply ({ term = Term.Var { variable = x; instantiation; _ }; _ }, v)
-    when state.fuel > 0 && may_specialise state x hnd
-         &&
-         match top_definition state x with
-         | Some (TopValue _) -> state.config.handler_reductions
-         | Some (TopRec _) ->
-             state.config.specialize_functions && handles_operations hnd
-             && Type.equal_dirty comp.ty (fst hnd.ty)
-         | None -> false -> (
-      (* Inline-Top, so that With-Fun or With-Rec-Fun applies. The guard is
-         that of With-Rec-Fun, also for a non-recursive [x], so that it stops
-         a cycle through top-level definitions, such as [many1] calling
-         [many many1]. *)
-      let state' = specialising_under state x hnd in
-      match top_definition state x with
-      | Some (TopValue _) -> (
-          match expand_top_application state x instantiation v with
-          | Some comp' ->
-              handle_computation state' hnd (optimize_computation state' comp')
-          | None -> assert false)
-      | Some (TopRec abs) -> (
-          match join_group state hnd x instantiation abs comp with
-          | `Joined -> handle_computation state hnd comp
-          | `Abandoned -> Term.handle (Term.handler hnd, comp)
-          | `Other ->
-              with_rec_fun state' hnd x
-                (Term.apply_sub_abs instantiation abs)
-                v ~top:(Some instantiation))
-      | None -> assert false)
-  | Term.Apply ({ term = Term.Var { variable = f; instantiation; _ }; _ }, v)
-    when state.config.specialize_functions && handles_operations hnd
-         && may_specialise state f hnd
-         && Assoc.lookup f state.rec_functions <> None
-         && Type.equal_dirty comp.ty (fst hnd.ty) -> (
-      match Assoc.lookup f state.rec_functions with
-      | Some abs ->
-          with_rec_fun
-            (specialising_under state f hnd)
-            hnd f
-            (Term.apply_sub_abs instantiation abs)
-            v ~top:None
-      | None -> assert false)
   | _ when not state.config.handler_reductions ->
       Term.handle (Term.handler hnd, comp)
   | CastComp (comp', { term = tcoer, dcoer; _ })
@@ -758,7 +780,7 @@ and handle_abstraction state hnd { term = p, c; _ } =
    the call, and all later ones, go to it, and its body is built later. In
    [Fixed] mode, a call under another return clause cannot go to the group,
    so the attempt fails. *)
-and join_group state hnd x instantiation abs comp =
+and join_group state hnd x instantiation abs v =
   match state.building_group with
   | Some gb
     when Term.Variable.Set.mem x gb.members
@@ -790,7 +812,7 @@ and join_group state hnd x instantiation abs comp =
           }
         in
         state.specialisations := entry :: !(state.specialisations);
-        if building_specialisation state hnd x instantiation comp <> None then (
+        if building_specialisation state hnd x instantiation v <> None then (
           Queue.add (x, abs, g, g_var) gb.pending;
           `Joined)
         else (
@@ -831,9 +853,7 @@ and with_rec_fun state hnd f abs v ~top =
   let k_ty = Type.arrow (ty_in, drty_out) in
   let g_ty mode = specialisation_ty mode hnd.ty (fst abs.term).ty in
   let call mode g_var =
-    match mode with
-    | Fixed -> Term.apply (g_var, v)
-    | Varying -> varying_call g_var v (Term.lambda hnd.term.value_clause)
+    specialised_call mode g_var v (Term.lambda hnd.term.value_clause)
   in
   (* The body of the specialisation [g] of a member with [abs], and how to
      make the definition of [g] from the body once [extract] has rewritten
