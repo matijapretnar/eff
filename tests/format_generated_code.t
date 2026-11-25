@@ -99,11 +99,8 @@
   
   _top_handler (fun () ->
       value
-        (let rec _f _x =
-           let _k = fun (_y : bool) -> if _y then 2 else 3 in
-           _k true + _k false
-         in
-         _f ()))
+        (let _k = fun (_y : bool) -> if _y then 2 else 3 in
+         _k true + _k false))
   ======================================================================
   codegen/capability_benchmarks.eff
   ----------------------------------------------------------------------
@@ -258,40 +255,37 @@
     let rec _init _x (_acc : intlist) =
       if _x = 0 then _acc else _init (_x - 1) (Lst (_x, _acc))
     in
-    let rec _init _x =
-      let ____l =
-        let _acc = End in
-        if _x = 0 then _acc else _init (_x - 1) (Lst (_x, _acc))
-      in
-      let rec _place (_x, _qs) =
-        if _x = _n + 1 then Some _qs
-        else
-          let rec _loop _x (_x : intlist) =
-            begin match _x with
-            | End -> None
-            | Lst (_x, _xs) ->
-                begin match _x _x with None -> _loop _x _xs | Some _x -> Some _x
-                end
-            end
-          in
-          _loop
-            (fun (_y : int) -> _place (_x + 1, Cons ((_x, _y), _qs)))
-            (coer_arrow
-               (coer_arrow coer_refl_ty (coer_return coer_refl_ty))
-               (coer_arrow coer_refl_ty force_unsafe)
-               _filter
-               (fun (_y : int) ->
-                 coer_arrow
-                   (coer_arrow coer_refl_ty (coer_return coer_refl_ty))
-                   (coer_arrow coer_refl_ty force_unsafe)
-                   _forall
-                   (_no_attack (_x, _y))
-                   _qs)
-               ____l)
-      in
-      _place (1, Nil)
+    let ____l =
+      let _acc = End in
+      if _n = 0 then _acc else _init (_n - 1) (Lst (_n, _acc))
     in
-    _init _n
+    let rec _place (_x, _qs) =
+      if _x = _n + 1 then Some _qs
+      else
+        let rec _loop _x (_x : intlist) =
+          begin match _x with
+          | End -> None
+          | Lst (_x, _xs) ->
+              begin match _x _x with None -> _loop _x _xs | Some _x -> Some _x
+              end
+          end
+        in
+        _loop
+          (fun (_y : int) -> _place (_x + 1, Cons ((_x, _y), _qs)))
+          (coer_arrow
+             (coer_arrow coer_refl_ty (coer_return coer_refl_ty))
+             (coer_arrow coer_refl_ty force_unsafe)
+             _filter
+             (fun (_y : int) ->
+               coer_arrow
+                 (coer_arrow coer_refl_ty (coer_return coer_refl_ty))
+                 (coer_arrow coer_refl_ty force_unsafe)
+                 _forall
+                 (_no_attack (_x, _y))
+                 _qs)
+             ____l)
+    in
+    _place (1, Nil)
   
   let find_solution = _find_solution
   
@@ -774,8 +768,7 @@
   _top_handler (fun () ->
       value
         (let rec _g _x = if _x = 0 then 1 else _g (_x - 1) in
-         let rec _g _x = if _x = 0 then 1 else _g (_x - 1) in
-         _g 5))
+         if 5 = 0 then 1 else _g (5 - 1)))
   ======================================================================
   codegen/handler_beta_reduction.eff
   ----------------------------------------------------------------------
@@ -1366,23 +1359,20 @@
       if _x = 0 then value _s
       else call (Op _x) (fun (_y : unit) -> _loop (_x - 1) _s)
     in
-    let rec _loop _x =
-      if _x = 0 then 0
-      else
-        (closed_handler
-           {
-             value_clause = (fun (_id : int) -> _id);
-             effect_clauses =
-               (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
-                 match op with
-                 | Op (_x : int) ->
-                     let _k y = resume k y in
-                     _k ()
-                 | _ -> assert false);
-           }
-           (fun (_x : int) -> _x)) (fun () -> _loop (_x - 1) 0)
-    in
-    _loop _n
+    if _n = 0 then 0
+    else
+      (closed_handler
+         {
+           value_clause = (fun (_id : int) -> _id);
+           effect_clauses =
+             (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+               match op with
+               | Op (_x : int) ->
+                   let _k y = resume k y in
+                   _k ()
+               | _ -> assert false);
+         }
+         (fun (_x : int) -> _x)) (fun () -> _loop (_n - 1) 0)
   
   let test = _test
   let _x = _test 3
@@ -1839,11 +1829,7 @@
       (fun x -> x)
       c
   
-  let _k =
-   fun (_b : int) ->
-    let rec _a (_x, _y) (_z : int) = _x + _y + _z + _b in
-    _a
-  
+  let _k = fun (_b : int) ((_x, _y) : int * int) (_z : int) -> _x + _y + _z + _b
   let k = _k
   ======================================================================
   codegen/optimize_short_circuit.eff
@@ -2277,7 +2263,8 @@
   
   let rec _expr _x =
     let rec _term _x =
-      let rec _factor _x =
+      let _factor =
+       fun (_x : unit) ->
         call (Decide ()) (fun (_y : bool) ->
             if _y then _many1 () >>= fun _i -> _toNum _i
             else
@@ -2305,1316 +2292,72 @@
     call (Decide ()) (fun (_y : bool) ->
         if _y then
           let rec _term (_x, _k) =
+            let _factor =
+             fun (_x : unit) ->
+              call (Decide ()) (fun (_y : bool) ->
+                  if _y then _many1 () >>= fun _i -> _toNum _i
+                  else
+                    call (Symbol "(") (fun (_y : string) ->
+                        _expr () >>= fun _j ->
+                        call (Symbol ")") (fun (_y : string) -> value _j)))
+            in
             call (Decide ()) (fun (_y : bool) ->
                 if _y then
-                  let rec _factor _x =
-                    call (Decide ()) (fun (_y : bool) ->
-                        if _y then
-                          let rec _handled_many1 _x =
-                            let rec _checkNums _x =
-                              begin match _x with
-                              | [] ->
-                                  _fail () >>= fun _x ->
-                                  let rec _handled_many _x =
-                                    call (Decide ()) (fun (_y : bool) ->
-                                        if _y then
-                                          (handler
-                                             {
-                                               value_clause =
-                                                 (fun (_xs : string list) ->
-                                                   let rec _handled_op _x =
-                                                     begin match _x with
-                                                     | [] -> value _xs
-                                                     | _x :: _xs ->
-                                                         value
-                                                           (_x
-                                                          :: _op (* @ *) _xs _xs)
-                                                     end
-                                                     >>= fun _i ->
-                                                     let rec _handled_toNum _x =
-                                                       let rec _handled_parseNum
-                                                           (_l, _v) =
-                                                         begin match _l with
-                                                         | [] -> value _v
-                                                         | _x :: _xs ->
-                                                             begin match _x with
-                                                             | "0" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 0) )
-                                                             | "1" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 1) )
-                                                             | "2" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 2) )
-                                                             | "3" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 3) )
-                                                             | "4" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 4) )
-                                                             | "5" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 5) )
-                                                             | "6" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 6) )
-                                                             | "7" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 7) )
-                                                             | "8" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 8) )
-                                                             | "9" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 9) )
-                                                             | _ -> _fail ()
-                                                             end
-                                                         end
-                                                         >>= fun _i ->
-                                                         value
-                                                           (fun
-                                                             (_s : string list) ->
-                                                             begin match _s with
-                                                             | [] -> _fail ()
-                                                             | _x :: _xs ->
-                                                                 if "*" = _x then
-                                                                   _term
-                                                                     ( (),
-                                                                       fun (_j :
-                                                                             int)
-                                                                       ->
-                                                                         _k
-                                                                           (_i
-                                                                          * _j) )
-                                                                   >>= fun _b ->
-                                                                   _b _xs
-                                                                 else _fail ()
-                                                             end)
-                                                       in
-                                                       _handled_parseNum (_x, 0)
-                                                     in
-                                                     _handled_toNum _i
-                                                   in
-                                                   _handled_op (_x :: []));
-                                               effect_clauses =
-                                                 (fun (type c)
-                                                   (op : c Effect.t)
-                                                   (k : (c, _) continuation)
-                                                 ->
-                                                   match op with
-                                                   | Symbol (_c : string) ->
-                                                       let _k y =
-                                                         resume_copy k y
-                                                       in
-                                                       value
-                                                         (fun
-                                                           (_s : string list) ->
-                                                           begin match _s with
-                                                           | [] -> _fail ()
-                                                           | _x :: _xs ->
-                                                               if _c = _x then
-                                                                 _k _x
-                                                                 >>= fun _b ->
-                                                                 _b _xs
-                                                               else _fail ()
-                                                           end)
-                                                   | _ -> forward op k);
-                                             }
-                                             (fun (_x :
-                                                    string list -> int computation)
-                                                -> value _x)) (fun () -> _x ())
-                                        else
-                                          let rec _handled_op _x =
-                                            (let _ys = [] in
-                                             begin match _x with
-                                             | [] -> value _ys
-                                             | _x :: _xs ->
-                                                 value (_x :: _op (* @ *) _xs _ys)
-                                             end)
-                                            >>= fun _i ->
-                                            let rec _handled_toNum _x =
-                                              let rec _handled_parseNum (_l, _v) =
-                                                begin match _l with
-                                                | [] -> value _v
-                                                | _x :: _xs ->
-                                                    begin match _x with
-                                                    | "0" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 0)
-                                                          )
-                                                    | "1" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 1)
-                                                          )
-                                                    | "2" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 2)
-                                                          )
-                                                    | "3" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 3)
-                                                          )
-                                                    | "4" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 4)
-                                                          )
-                                                    | "5" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 5)
-                                                          )
-                                                    | "6" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 6)
-                                                          )
-                                                    | "7" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 7)
-                                                          )
-                                                    | "8" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 8)
-                                                          )
-                                                    | "9" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 9)
-                                                          )
-                                                    | _ -> _fail ()
-                                                    end
-                                                end
-                                                >>= fun _i ->
-                                                value (fun (_s : string list) ->
-                                                    begin match _s with
-                                                    | [] -> _fail ()
-                                                    | _x :: _xs ->
-                                                        if "*" = _x then
-                                                          _term
-                                                            ( (),
-                                                              fun (_j : int) ->
-                                                                _k (_i * _j) )
-                                                          >>= fun _b -> _b _xs
-                                                        else _fail ()
-                                                    end)
-                                              in
-                                              _handled_parseNum (_x, 0)
-                                            in
-                                            _handled_toNum _i
-                                          in
-                                          _handled_op (_x :: []))
-                                  in
-                                  _handled_many _many1
-                              | _x :: _xs ->
-                                  call (Decide ()) (fun (_y : bool) ->
-                                      if _y then
-                                        value (fun (_s : string list) ->
-                                            begin match _s with
-                                            | [] -> _fail ()
-                                            | _x :: _xs ->
-                                                if _x = _x then
-                                                  (let rec _handled_many _x =
-                                                     call (Decide ())
-                                                       (fun (_y : bool) ->
-                                                         if _y then
-                                                           (handler
-                                                              {
-                                                                value_clause =
-                                                                  (fun (_xs :
-                                                                         string
-                                                                         list)
-                                                                  ->
-                                                                    let rec _handled_op
-                                                                        _x =
-                                                                      begin match
-                                                                        _x
-                                                                      with
-                                                                      | [] ->
-                                                                          value
-                                                                            _xs
-                                                                      | _x :: _xs
-                                                                        ->
-                                                                          value
-                                                                            (_x
-                                                                           :: _op
-                                                                                (* @ *)
-                                                                                _xs
-                                                                                _xs
-                                                                            )
-                                                                      end
-                                                                      >>=
-                                                                      fun _i ->
-                                                                      let rec _handled_toNum
-                                                                          _x =
-                                                                        let rec _handled_parseNum
-                                                                            ( _l,
-                                                                              _v
-                                                                            ) =
-                                                                          begin match
-                                                                            _l
-                                                                          with
-                                                                          | [] ->
-                                                                              value
-                                                                                _v
-                                                                          | _x
-                                                                            :: _xs
-                                                                            ->
-                                                                              begin match
-                                                                                _x
-                                                                              with
-                                                                              | "0"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  0
-                                                                                  )
-                                                                                  )
-                                                                              | "1"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  1
-                                                                                  )
-                                                                                  )
-                                                                              | "2"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  2
-                                                                                  )
-                                                                                  )
-                                                                              | "3"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  3
-                                                                                  )
-                                                                                  )
-                                                                              | "4"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  4
-                                                                                  )
-                                                                                  )
-                                                                              | "5"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  5
-                                                                                  )
-                                                                                  )
-                                                                              | "6"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  6
-                                                                                  )
-                                                                                  )
-                                                                              | "7"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  7
-                                                                                  )
-                                                                                  )
-                                                                              | "8"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  8
-                                                                                  )
-                                                                                  )
-                                                                              | "9"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  9
-                                                                                  )
-                                                                                  )
-                                                                              | _
-                                                                                ->
-                                                                                  _fail
-                                                                                  ()
-                                                                              end
-                                                                          end
-                                                                          >>=
-                                                                          fun _i
-                                                                          ->
-                                                                          value
-                                                                            (fun
-                                                                              (_s :
-                                                                                string
-                                                                                list)
-                                                                            ->
-                                                                              begin match
-                                                                                _s
-                                                                              with
-                                                                              | []
-                                                                                ->
-                                                                                  _fail
-                                                                                  ()
-                                                                              | _x
-                                                                                :: 
-                                                                                _xs
-                                                                                ->
-                                                                                  if
-                                                                                  "*"
-                                                                                  = 
-                                                                                  _x
-                                                                                  then
-                                                                                  _term
-                                                                                  ( 
-                                                                                  (),
-                                                                                  fun 
-                                                                                  (_j :
-                                                                                  int)
-                                                                                  ->
-                                                                                  _k
-                                                                                  (
-                                                                                  _i
-                                                                                * _j
-                                                                                  )
-                                                                                  )
-                                                                                  >>=
-                                                                                  fun 
-                                                                                  _b
-                                                                                  ->
-                                                                                  _b
-                                                                                  _xs
-                                                                                  else
-                                                                                  _fail
-                                                                                  ()
-                                                                              end)
-                                                                        in
-                                                                        _handled_parseNum
-                                                                          (_x, 0)
-                                                                      in
-                                                                      _handled_toNum
-                                                                        _i
-                                                                    in
-                                                                    _handled_op
-                                                                      (_x :: []));
-                                                                effect_clauses =
-                                                                  (fun (type c)
-                                                                    (op :
-                                                                      c Effect.t)
-                                                                    (k :
-                                                                      ( c,
-                                                                        _ )
-                                                                      continuation)
-                                                                  ->
-                                                                    match op with
-                                                                    | Symbol
-                                                                        (_c :
-                                                                          string)
-                                                                      ->
-                                                                        let _k y =
-                                                                          resume_copy
-                                                                            k y
-                                                                        in
-                                                                        value
-                                                                          (fun
-                                                                            (_s :
-                                                                              string
-                                                                              list)
-                                                                          ->
-                                                                            begin match
-                                                                              _s
-                                                                            with
-                                                                            | []
-                                                                              ->
-                                                                                _fail
-                                                                                  ()
-                                                                            | _x
-                                                                              :: _xs
-                                                                              ->
-                                                                                if
-                                                                                  _c
-                                                                                  = 
-                                                                                  _x
-                                                                                then
-                                                                                  _k
-                                                                                  _x
-                                                                                  >>=
-                                                                                  fun 
-                                                                                  _b
-                                                                                  ->
-                                                                                  _b
-                                                                                  _xs
-                                                                                else
-                                                                                  _fail
-                                                                                  ()
-                                                                            end)
-                                                                    | _ ->
-                                                                        forward op
-                                                                          k);
-                                                              }
-                                                              (fun (_x :
-                                                                     string list ->
-                                                                     int
-                                                                     computation)
-                                                                 -> value _x))
-                                                             (fun () -> _x ())
-                                                         else
-                                                           let rec _handled_op _x
-                                                               =
-                                                             (let _ys = [] in
-                                                              begin match _x with
-                                                              | [] -> value _ys
-                                                              | _x :: _xs ->
-                                                                  value
-                                                                    (_x
-                                                                   :: _op (* @ *)
-                                                                        _xs _ys)
-                                                              end)
-                                                             >>= fun _i ->
-                                                             let rec _handled_toNum
-                                                                 _x =
-                                                               let rec _handled_parseNum
-                                                                   (_l, _v) =
-                                                                 begin match
-                                                                   _l
-                                                                 with
-                                                                 | [] -> value _v
-                                                                 | _x :: _xs ->
-                                                                     begin match
-                                                                       _x
-                                                                     with
-                                                                     | "0" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 0
-                                                                               )
-                                                                           )
-                                                                     | "1" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 1
-                                                                               )
-                                                                           )
-                                                                     | "2" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 2
-                                                                               )
-                                                                           )
-                                                                     | "3" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 3
-                                                                               )
-                                                                           )
-                                                                     | "4" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 4
-                                                                               )
-                                                                           )
-                                                                     | "5" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 5
-                                                                               )
-                                                                           )
-                                                                     | "6" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 6
-                                                                               )
-                                                                           )
-                                                                     | "7" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 7
-                                                                               )
-                                                                           )
-                                                                     | "8" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 8
-                                                                               )
-                                                                           )
-                                                                     | "9" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 9
-                                                                               )
-                                                                           )
-                                                                     | _ ->
-                                                                         _fail ()
-                                                                     end
-                                                                 end
-                                                                 >>= fun _i ->
-                                                                 value
-                                                                   (fun
-                                                                     (_s :
-                                                                       string list)
-                                                                   ->
-                                                                     begin match
-                                                                       _s
-                                                                     with
-                                                                     | [] ->
-                                                                         _fail ()
-                                                                     | _x :: _xs
-                                                                       ->
-                                                                         if
-                                                                           "*"
-                                                                           = _x
-                                                                         then
-                                                                           _term
-                                                                             ( (),
-                                                                               fun 
-                                                                                 (_j :
-                                                                                  int)
-                                                                               ->
-                                                                                 _k
-                                                                                  (
-                                                                                  _i
-                                                                                * _j
-                                                                                  )
-                                                                             )
-                                                                           >>=
-                                                                           fun _b
-                                                                           ->
-                                                                           _b _xs
-                                                                         else
-                                                                           _fail
-                                                                             ()
-                                                                     end)
-                                                               in
-                                                               _handled_parseNum
-                                                                 (_x, 0)
-                                                             in
-                                                             _handled_toNum _i
-                                                           in
-                                                           _handled_op (_x :: []))
-                                                   in
-                                                   _handled_many _many1)
-                                                  >>= fun _b -> _b _xs
-                                                else _fail ()
-                                            end)
-                                      else _checkNums _xs)
-                              end
-                            in
-                            _checkNums
-                              [ "0"; "1"; "2"; "3"; "4"; "5"; "6"; "7"; "8"; "9" ]
-                          in
-                          _handled_many1 ()
-                        else
-                          value (fun (_s : string list) ->
-                              begin match _s with
-                              | [] -> _fail ()
-                              | _x :: _xs ->
-                                  if "(" = _x then
-                                    _handled_expr
-                                      ( (),
-                                        fun (_j : int) ->
-                                          value (fun (_s : string list) ->
-                                              begin match _s with
-                                              | [] -> _fail ()
-                                              | _x :: _xs ->
-                                                  if ")" = _x then
-                                                    begin match _xs with
-                                                    | [] -> _fail ()
-                                                    | _x :: _xs ->
-                                                        if "*" = _x then
-                                                          _term
-                                                            ( (),
-                                                              fun (_j : int) ->
-                                                                _k (_j * _j) )
-                                                          >>= fun _b -> _b _xs
-                                                        else _fail ()
-                                                    end
-                                                  else _fail ()
-                                              end) )
-                                    >>= fun _b -> _b _xs
-                                  else _fail ()
-                              end))
-                  in
-                  _factor ()
+                  (handler
+                     {
+                       value_clause =
+                         (fun (_i : int) ->
+                           value (fun (_s : string list) ->
+                               begin match _s with
+                               | [] -> _fail ()
+                               | _x :: _xs ->
+                                   if "*" = _x then
+                                     _term ((), fun (_j : int) -> _k (_i * _j))
+                                     >>= fun _b -> _b _xs
+                                   else _fail ()
+                               end));
+                       effect_clauses =
+                         (fun (type c)
+                           (op : c Effect.t)
+                           (k : (c, _) continuation)
+                         ->
+                           match op with
+                           | Symbol (_c : string) ->
+                               let _k y = resume_copy k y in
+                               value (fun (_s : string list) ->
+                                   begin match _s with
+                                   | [] -> _fail ()
+                                   | _x :: _xs ->
+                                       if _c = _x then _k _x >>= fun _b -> _b _xs
+                                       else _fail ()
+                                   end)
+                           | _ -> forward op k);
+                     }
+                     (fun (_x : string list -> int computation) -> value _x))
+                    (fun () -> _factor ())
                 else
-                  let rec _factor _x =
-                    call (Decide ()) (fun (_y : bool) ->
-                        if _y then
-                          let rec _handled_many1 _x =
-                            let rec _checkNums _x =
-                              begin match _x with
-                              | [] ->
-                                  _fail () >>= fun _x ->
-                                  let rec _handled_many _x =
-                                    call (Decide ()) (fun (_y : bool) ->
-                                        if _y then
-                                          (handler
-                                             {
-                                               value_clause =
-                                                 (fun (_xs : string list) ->
-                                                   let rec _handled_op _x =
-                                                     begin match _x with
-                                                     | [] -> value _xs
-                                                     | _x :: _xs ->
-                                                         value
-                                                           (_x
-                                                          :: _op (* @ *) _xs _xs)
-                                                     end
-                                                     >>= fun _i ->
-                                                     let rec _handled_toNum _x =
-                                                       let rec _handled_parseNum
-                                                           (_l, _v) =
-                                                         begin match _l with
-                                                         | [] -> value _v
-                                                         | _x :: _xs ->
-                                                             begin match _x with
-                                                             | "0" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 0) )
-                                                             | "1" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 1) )
-                                                             | "2" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 2) )
-                                                             | "3" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 3) )
-                                                             | "4" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 4) )
-                                                             | "5" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 5) )
-                                                             | "6" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 6) )
-                                                             | "7" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 7) )
-                                                             | "8" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 8) )
-                                                             | "9" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 9) )
-                                                             | _ -> _fail ()
-                                                             end
-                                                         end
-                                                         >>= fun _y -> _k _y
-                                                       in
-                                                       _handled_parseNum (_x, 0)
-                                                     in
-                                                     _handled_toNum _i
-                                                   in
-                                                   _handled_op (_x :: []));
-                                               effect_clauses =
-                                                 (fun (type c)
-                                                   (op : c Effect.t)
-                                                   (k : (c, _) continuation)
-                                                 ->
-                                                   match op with
-                                                   | Symbol (_c : string) ->
-                                                       let _k y =
-                                                         resume_copy k y
-                                                       in
-                                                       value
-                                                         (fun
-                                                           (_s : string list) ->
-                                                           begin match _s with
-                                                           | [] -> _fail ()
-                                                           | _x :: _xs ->
-                                                               if _c = _x then
-                                                                 _k _x
-                                                                 >>= fun _b ->
-                                                                 _b _xs
-                                                               else _fail ()
-                                                           end)
-                                                   | _ -> forward op k);
-                                             }
-                                             (fun (_x :
-                                                    string list -> int computation)
-                                                -> value _x)) (fun () -> _x ())
-                                        else
-                                          let rec _handled_op _x =
-                                            (let _ys = [] in
-                                             begin match _x with
-                                             | [] -> value _ys
-                                             | _x :: _xs ->
-                                                 value (_x :: _op (* @ *) _xs _ys)
-                                             end)
-                                            >>= fun _i ->
-                                            let rec _handled_toNum _x =
-                                              let rec _handled_parseNum (_l, _v) =
-                                                begin match _l with
-                                                | [] -> value _v
-                                                | _x :: _xs ->
-                                                    begin match _x with
-                                                    | "0" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 0)
-                                                          )
-                                                    | "1" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 1)
-                                                          )
-                                                    | "2" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 2)
-                                                          )
-                                                    | "3" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 3)
-                                                          )
-                                                    | "4" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 4)
-                                                          )
-                                                    | "5" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 5)
-                                                          )
-                                                    | "6" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 6)
-                                                          )
-                                                    | "7" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 7)
-                                                          )
-                                                    | "8" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 8)
-                                                          )
-                                                    | "9" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 9)
-                                                          )
-                                                    | _ -> _fail ()
-                                                    end
-                                                end
-                                                >>= fun _y -> _k _y
-                                              in
-                                              _handled_parseNum (_x, 0)
-                                            in
-                                            _handled_toNum _i
-                                          in
-                                          _handled_op (_x :: []))
-                                  in
-                                  _handled_many _many1
-                              | _x :: _xs ->
-                                  call (Decide ()) (fun (_y : bool) ->
-                                      if _y then
-                                        value (fun (_s : string list) ->
-                                            begin match _s with
-                                            | [] -> _fail ()
-                                            | _x :: _xs ->
-                                                if _x = _x then
-                                                  (let rec _handled_many _x =
-                                                     call (Decide ())
-                                                       (fun (_y : bool) ->
-                                                         if _y then
-                                                           (handler
-                                                              {
-                                                                value_clause =
-                                                                  (fun (_xs :
-                                                                         string
-                                                                         list)
-                                                                  ->
-                                                                    let rec _handled_op
-                                                                        _x =
-                                                                      begin match
-                                                                        _x
-                                                                      with
-                                                                      | [] ->
-                                                                          value
-                                                                            _xs
-                                                                      | _x :: _xs
-                                                                        ->
-                                                                          value
-                                                                            (_x
-                                                                           :: _op
-                                                                                (* @ *)
-                                                                                _xs
-                                                                                _xs
-                                                                            )
-                                                                      end
-                                                                      >>=
-                                                                      fun _i ->
-                                                                      let rec _handled_toNum
-                                                                          _x =
-                                                                        let rec _handled_parseNum
-                                                                            ( _l,
-                                                                              _v
-                                                                            ) =
-                                                                          begin match
-                                                                            _l
-                                                                          with
-                                                                          | [] ->
-                                                                              value
-                                                                                _v
-                                                                          | _x
-                                                                            :: _xs
-                                                                            ->
-                                                                              begin match
-                                                                                _x
-                                                                              with
-                                                                              | "0"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  0
-                                                                                  )
-                                                                                  )
-                                                                              | "1"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  1
-                                                                                  )
-                                                                                  )
-                                                                              | "2"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  2
-                                                                                  )
-                                                                                  )
-                                                                              | "3"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  3
-                                                                                  )
-                                                                                  )
-                                                                              | "4"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  4
-                                                                                  )
-                                                                                  )
-                                                                              | "5"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  5
-                                                                                  )
-                                                                                  )
-                                                                              | "6"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  6
-                                                                                  )
-                                                                                  )
-                                                                              | "7"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  7
-                                                                                  )
-                                                                                  )
-                                                                              | "8"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  8
-                                                                                  )
-                                                                                  )
-                                                                              | "9"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  9
-                                                                                  )
-                                                                                  )
-                                                                              | _
-                                                                                ->
-                                                                                  _fail
-                                                                                  ()
-                                                                              end
-                                                                          end
-                                                                          >>=
-                                                                          fun _y
-                                                                          -> _k _y
-                                                                        in
-                                                                        _handled_parseNum
-                                                                          (_x, 0)
-                                                                      in
-                                                                      _handled_toNum
-                                                                        _i
-                                                                    in
-                                                                    _handled_op
-                                                                      (_x :: []));
-                                                                effect_clauses =
-                                                                  (fun (type c)
-                                                                    (op :
-                                                                      c Effect.t)
-                                                                    (k :
-                                                                      ( c,
-                                                                        _ )
-                                                                      continuation)
-                                                                  ->
-                                                                    match op with
-                                                                    | Symbol
-                                                                        (_c :
-                                                                          string)
-                                                                      ->
-                                                                        let _k y =
-                                                                          resume_copy
-                                                                            k y
-                                                                        in
-                                                                        value
-                                                                          (fun
-                                                                            (_s :
-                                                                              string
-                                                                              list)
-                                                                          ->
-                                                                            begin match
-                                                                              _s
-                                                                            with
-                                                                            | []
-                                                                              ->
-                                                                                _fail
-                                                                                  ()
-                                                                            | _x
-                                                                              :: _xs
-                                                                              ->
-                                                                                if
-                                                                                  _c
-                                                                                  = 
-                                                                                  _x
-                                                                                then
-                                                                                  _k
-                                                                                  _x
-                                                                                  >>=
-                                                                                  fun 
-                                                                                  _b
-                                                                                  ->
-                                                                                  _b
-                                                                                  _xs
-                                                                                else
-                                                                                  _fail
-                                                                                  ()
-                                                                            end)
-                                                                    | _ ->
-                                                                        forward op
-                                                                          k);
-                                                              }
-                                                              (fun (_x :
-                                                                     string list ->
-                                                                     int
-                                                                     computation)
-                                                                 -> value _x))
-                                                             (fun () -> _x ())
-                                                         else
-                                                           let rec _handled_op _x
-                                                               =
-                                                             (let _ys = [] in
-                                                              begin match _x with
-                                                              | [] -> value _ys
-                                                              | _x :: _xs ->
-                                                                  value
-                                                                    (_x
-                                                                   :: _op (* @ *)
-                                                                        _xs _ys)
-                                                              end)
-                                                             >>= fun _i ->
-                                                             let rec _handled_toNum
-                                                                 _x =
-                                                               let rec _handled_parseNum
-                                                                   (_l, _v) =
-                                                                 begin match
-                                                                   _l
-                                                                 with
-                                                                 | [] -> value _v
-                                                                 | _x :: _xs ->
-                                                                     begin match
-                                                                       _x
-                                                                     with
-                                                                     | "0" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 0
-                                                                               )
-                                                                           )
-                                                                     | "1" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 1
-                                                                               )
-                                                                           )
-                                                                     | "2" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 2
-                                                                               )
-                                                                           )
-                                                                     | "3" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 3
-                                                                               )
-                                                                           )
-                                                                     | "4" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 4
-                                                                               )
-                                                                           )
-                                                                     | "5" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 5
-                                                                               )
-                                                                           )
-                                                                     | "6" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 6
-                                                                               )
-                                                                           )
-                                                                     | "7" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 7
-                                                                               )
-                                                                           )
-                                                                     | "8" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 8
-                                                                               )
-                                                                           )
-                                                                     | "9" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 9
-                                                                               )
-                                                                           )
-                                                                     | _ ->
-                                                                         _fail ()
-                                                                     end
-                                                                 end
-                                                                 >>= fun _y ->
-                                                                 _k _y
-                                                               in
-                                                               _handled_parseNum
-                                                                 (_x, 0)
-                                                             in
-                                                             _handled_toNum _i
-                                                           in
-                                                           _handled_op (_x :: []))
-                                                   in
-                                                   _handled_many _many1)
-                                                  >>= fun _b -> _b _xs
-                                                else _fail ()
-                                            end)
-                                      else _checkNums _xs)
-                              end
-                            in
-                            _checkNums
-                              [ "0"; "1"; "2"; "3"; "4"; "5"; "6"; "7"; "8"; "9" ]
-                          in
-                          _handled_many1 ()
-                        else
-                          value (fun (_s : string list) ->
-                              begin match _s with
-                              | [] -> _fail ()
-                              | _x :: _xs ->
-                                  if "(" = _x then
-                                    _handled_expr
-                                      ( (),
-                                        fun (_j : int) ->
-                                          value (fun (_s : string list) ->
-                                              begin match _s with
-                                              | [] -> _fail ()
-                                              | _x :: _xs ->
-                                                  if ")" = _x then
-                                                    _k _j >>= fun _b -> _b _xs
-                                                  else _fail ()
-                                              end) )
-                                    >>= fun _b -> _b _xs
-                                  else _fail ()
-                              end))
-                  in
-                  _factor ())
+                  (handler
+                     {
+                       value_clause = (fun (_y : int) -> _k _y);
+                       effect_clauses =
+                         (fun (type c)
+                           (op : c Effect.t)
+                           (k : (c, _) continuation)
+                         ->
+                           match op with
+                           | Symbol (_c : string) ->
+                               let _k y = resume_copy k y in
+                               value (fun (_s : string list) ->
+                                   begin match _s with
+                                   | [] -> _fail ()
+                                   | _x :: _xs ->
+                                       if _c = _x then _k _x >>= fun _b -> _b _xs
+                                       else _fail ()
+                                   end)
+                           | _ -> forward op k);
+                     }
+                     (fun (_x : string list -> int computation) -> value _x))
+                    (fun () -> _factor ()))
           in
           _term
             ( (),
@@ -3630,1316 +2373,72 @@
                     end) )
         else
           let rec _term (_x, _k) =
+            let _factor =
+             fun (_x : unit) ->
+              call (Decide ()) (fun (_y : bool) ->
+                  if _y then _many1 () >>= fun _i -> _toNum _i
+                  else
+                    call (Symbol "(") (fun (_y : string) ->
+                        _expr () >>= fun _j ->
+                        call (Symbol ")") (fun (_y : string) -> value _j)))
+            in
             call (Decide ()) (fun (_y : bool) ->
                 if _y then
-                  let rec _factor _x =
-                    call (Decide ()) (fun (_y : bool) ->
-                        if _y then
-                          let rec _handled_many1 _x =
-                            let rec _checkNums _x =
-                              begin match _x with
-                              | [] ->
-                                  _fail () >>= fun _x ->
-                                  let rec _handled_many _x =
-                                    call (Decide ()) (fun (_y : bool) ->
-                                        if _y then
-                                          (handler
-                                             {
-                                               value_clause =
-                                                 (fun (_xs : string list) ->
-                                                   let rec _handled_op _x =
-                                                     begin match _x with
-                                                     | [] -> value _xs
-                                                     | _x :: _xs ->
-                                                         value
-                                                           (_x
-                                                          :: _op (* @ *) _xs _xs)
-                                                     end
-                                                     >>= fun _i ->
-                                                     let rec _handled_toNum _x =
-                                                       let rec _handled_parseNum
-                                                           (_l, _v) =
-                                                         begin match _l with
-                                                         | [] -> value _v
-                                                         | _x :: _xs ->
-                                                             begin match _x with
-                                                             | "0" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 0) )
-                                                             | "1" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 1) )
-                                                             | "2" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 2) )
-                                                             | "3" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 3) )
-                                                             | "4" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 4) )
-                                                             | "5" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 5) )
-                                                             | "6" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 6) )
-                                                             | "7" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 7) )
-                                                             | "8" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 8) )
-                                                             | "9" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 9) )
-                                                             | _ -> _fail ()
-                                                             end
-                                                         end
-                                                         >>= fun _i ->
-                                                         value
-                                                           (fun
-                                                             (_s : string list) ->
-                                                             begin match _s with
-                                                             | [] -> _fail ()
-                                                             | _x :: _xs ->
-                                                                 if "*" = _x then
-                                                                   _term
-                                                                     ( (),
-                                                                       fun (_j :
-                                                                             int)
-                                                                       ->
-                                                                         _k
-                                                                           (_i
-                                                                          * _j) )
-                                                                   >>= fun _b ->
-                                                                   _b _xs
-                                                                 else _fail ()
-                                                             end)
-                                                       in
-                                                       _handled_parseNum (_x, 0)
-                                                     in
-                                                     _handled_toNum _i
-                                                   in
-                                                   _handled_op (_x :: []));
-                                               effect_clauses =
-                                                 (fun (type c)
-                                                   (op : c Effect.t)
-                                                   (k : (c, _) continuation)
-                                                 ->
-                                                   match op with
-                                                   | Symbol (_c : string) ->
-                                                       let _k y =
-                                                         resume_copy k y
-                                                       in
-                                                       value
-                                                         (fun
-                                                           (_s : string list) ->
-                                                           begin match _s with
-                                                           | [] -> _fail ()
-                                                           | _x :: _xs ->
-                                                               if _c = _x then
-                                                                 _k _x
-                                                                 >>= fun _b ->
-                                                                 _b _xs
-                                                               else _fail ()
-                                                           end)
-                                                   | _ -> forward op k);
-                                             }
-                                             (fun (_x :
-                                                    string list -> int computation)
-                                                -> value _x)) (fun () -> _x ())
-                                        else
-                                          let rec _handled_op _x =
-                                            (let _ys = [] in
-                                             begin match _x with
-                                             | [] -> value _ys
-                                             | _x :: _xs ->
-                                                 value (_x :: _op (* @ *) _xs _ys)
-                                             end)
-                                            >>= fun _i ->
-                                            let rec _handled_toNum _x =
-                                              let rec _handled_parseNum (_l, _v) =
-                                                begin match _l with
-                                                | [] -> value _v
-                                                | _x :: _xs ->
-                                                    begin match _x with
-                                                    | "0" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 0)
-                                                          )
-                                                    | "1" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 1)
-                                                          )
-                                                    | "2" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 2)
-                                                          )
-                                                    | "3" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 3)
-                                                          )
-                                                    | "4" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 4)
-                                                          )
-                                                    | "5" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 5)
-                                                          )
-                                                    | "6" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 6)
-                                                          )
-                                                    | "7" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 7)
-                                                          )
-                                                    | "8" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 8)
-                                                          )
-                                                    | "9" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 9)
-                                                          )
-                                                    | _ -> _fail ()
-                                                    end
-                                                end
-                                                >>= fun _i ->
-                                                value (fun (_s : string list) ->
-                                                    begin match _s with
-                                                    | [] -> _fail ()
-                                                    | _x :: _xs ->
-                                                        if "*" = _x then
-                                                          _term
-                                                            ( (),
-                                                              fun (_j : int) ->
-                                                                _k (_i * _j) )
-                                                          >>= fun _b -> _b _xs
-                                                        else _fail ()
-                                                    end)
-                                              in
-                                              _handled_parseNum (_x, 0)
-                                            in
-                                            _handled_toNum _i
-                                          in
-                                          _handled_op (_x :: []))
-                                  in
-                                  _handled_many _many1
-                              | _x :: _xs ->
-                                  call (Decide ()) (fun (_y : bool) ->
-                                      if _y then
-                                        value (fun (_s : string list) ->
-                                            begin match _s with
-                                            | [] -> _fail ()
-                                            | _x :: _xs ->
-                                                if _x = _x then
-                                                  (let rec _handled_many _x =
-                                                     call (Decide ())
-                                                       (fun (_y : bool) ->
-                                                         if _y then
-                                                           (handler
-                                                              {
-                                                                value_clause =
-                                                                  (fun (_xs :
-                                                                         string
-                                                                         list)
-                                                                  ->
-                                                                    let rec _handled_op
-                                                                        _x =
-                                                                      begin match
-                                                                        _x
-                                                                      with
-                                                                      | [] ->
-                                                                          value
-                                                                            _xs
-                                                                      | _x :: _xs
-                                                                        ->
-                                                                          value
-                                                                            (_x
-                                                                           :: _op
-                                                                                (* @ *)
-                                                                                _xs
-                                                                                _xs
-                                                                            )
-                                                                      end
-                                                                      >>=
-                                                                      fun _i ->
-                                                                      let rec _handled_toNum
-                                                                          _x =
-                                                                        let rec _handled_parseNum
-                                                                            ( _l,
-                                                                              _v
-                                                                            ) =
-                                                                          begin match
-                                                                            _l
-                                                                          with
-                                                                          | [] ->
-                                                                              value
-                                                                                _v
-                                                                          | _x
-                                                                            :: _xs
-                                                                            ->
-                                                                              begin match
-                                                                                _x
-                                                                              with
-                                                                              | "0"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  0
-                                                                                  )
-                                                                                  )
-                                                                              | "1"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  1
-                                                                                  )
-                                                                                  )
-                                                                              | "2"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  2
-                                                                                  )
-                                                                                  )
-                                                                              | "3"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  3
-                                                                                  )
-                                                                                  )
-                                                                              | "4"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  4
-                                                                                  )
-                                                                                  )
-                                                                              | "5"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  5
-                                                                                  )
-                                                                                  )
-                                                                              | "6"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  6
-                                                                                  )
-                                                                                  )
-                                                                              | "7"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  7
-                                                                                  )
-                                                                                  )
-                                                                              | "8"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  8
-                                                                                  )
-                                                                                  )
-                                                                              | "9"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  9
-                                                                                  )
-                                                                                  )
-                                                                              | _
-                                                                                ->
-                                                                                  _fail
-                                                                                  ()
-                                                                              end
-                                                                          end
-                                                                          >>=
-                                                                          fun _i
-                                                                          ->
-                                                                          value
-                                                                            (fun
-                                                                              (_s :
-                                                                                string
-                                                                                list)
-                                                                            ->
-                                                                              begin match
-                                                                                _s
-                                                                              with
-                                                                              | []
-                                                                                ->
-                                                                                  _fail
-                                                                                  ()
-                                                                              | _x
-                                                                                :: 
-                                                                                _xs
-                                                                                ->
-                                                                                  if
-                                                                                  "*"
-                                                                                  = 
-                                                                                  _x
-                                                                                  then
-                                                                                  _term
-                                                                                  ( 
-                                                                                  (),
-                                                                                  fun 
-                                                                                  (_j :
-                                                                                  int)
-                                                                                  ->
-                                                                                  _k
-                                                                                  (
-                                                                                  _i
-                                                                                * _j
-                                                                                  )
-                                                                                  )
-                                                                                  >>=
-                                                                                  fun 
-                                                                                  _b
-                                                                                  ->
-                                                                                  _b
-                                                                                  _xs
-                                                                                  else
-                                                                                  _fail
-                                                                                  ()
-                                                                              end)
-                                                                        in
-                                                                        _handled_parseNum
-                                                                          (_x, 0)
-                                                                      in
-                                                                      _handled_toNum
-                                                                        _i
-                                                                    in
-                                                                    _handled_op
-                                                                      (_x :: []));
-                                                                effect_clauses =
-                                                                  (fun (type c)
-                                                                    (op :
-                                                                      c Effect.t)
-                                                                    (k :
-                                                                      ( c,
-                                                                        _ )
-                                                                      continuation)
-                                                                  ->
-                                                                    match op with
-                                                                    | Symbol
-                                                                        (_c :
-                                                                          string)
-                                                                      ->
-                                                                        let _k y =
-                                                                          resume_copy
-                                                                            k y
-                                                                        in
-                                                                        value
-                                                                          (fun
-                                                                            (_s :
-                                                                              string
-                                                                              list)
-                                                                          ->
-                                                                            begin match
-                                                                              _s
-                                                                            with
-                                                                            | []
-                                                                              ->
-                                                                                _fail
-                                                                                  ()
-                                                                            | _x
-                                                                              :: _xs
-                                                                              ->
-                                                                                if
-                                                                                  _c
-                                                                                  = 
-                                                                                  _x
-                                                                                then
-                                                                                  _k
-                                                                                  _x
-                                                                                  >>=
-                                                                                  fun 
-                                                                                  _b
-                                                                                  ->
-                                                                                  _b
-                                                                                  _xs
-                                                                                else
-                                                                                  _fail
-                                                                                  ()
-                                                                            end)
-                                                                    | _ ->
-                                                                        forward op
-                                                                          k);
-                                                              }
-                                                              (fun (_x :
-                                                                     string list ->
-                                                                     int
-                                                                     computation)
-                                                                 -> value _x))
-                                                             (fun () -> _x ())
-                                                         else
-                                                           let rec _handled_op _x
-                                                               =
-                                                             (let _ys = [] in
-                                                              begin match _x with
-                                                              | [] -> value _ys
-                                                              | _x :: _xs ->
-                                                                  value
-                                                                    (_x
-                                                                   :: _op (* @ *)
-                                                                        _xs _ys)
-                                                              end)
-                                                             >>= fun _i ->
-                                                             let rec _handled_toNum
-                                                                 _x =
-                                                               let rec _handled_parseNum
-                                                                   (_l, _v) =
-                                                                 begin match
-                                                                   _l
-                                                                 with
-                                                                 | [] -> value _v
-                                                                 | _x :: _xs ->
-                                                                     begin match
-                                                                       _x
-                                                                     with
-                                                                     | "0" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 0
-                                                                               )
-                                                                           )
-                                                                     | "1" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 1
-                                                                               )
-                                                                           )
-                                                                     | "2" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 2
-                                                                               )
-                                                                           )
-                                                                     | "3" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 3
-                                                                               )
-                                                                           )
-                                                                     | "4" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 4
-                                                                               )
-                                                                           )
-                                                                     | "5" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 5
-                                                                               )
-                                                                           )
-                                                                     | "6" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 6
-                                                                               )
-                                                                           )
-                                                                     | "7" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 7
-                                                                               )
-                                                                           )
-                                                                     | "8" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 8
-                                                                               )
-                                                                           )
-                                                                     | "9" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 9
-                                                                               )
-                                                                           )
-                                                                     | _ ->
-                                                                         _fail ()
-                                                                     end
-                                                                 end
-                                                                 >>= fun _i ->
-                                                                 value
-                                                                   (fun
-                                                                     (_s :
-                                                                       string list)
-                                                                   ->
-                                                                     begin match
-                                                                       _s
-                                                                     with
-                                                                     | [] ->
-                                                                         _fail ()
-                                                                     | _x :: _xs
-                                                                       ->
-                                                                         if
-                                                                           "*"
-                                                                           = _x
-                                                                         then
-                                                                           _term
-                                                                             ( (),
-                                                                               fun 
-                                                                                 (_j :
-                                                                                  int)
-                                                                               ->
-                                                                                 _k
-                                                                                  (
-                                                                                  _i
-                                                                                * _j
-                                                                                  )
-                                                                             )
-                                                                           >>=
-                                                                           fun _b
-                                                                           ->
-                                                                           _b _xs
-                                                                         else
-                                                                           _fail
-                                                                             ()
-                                                                     end)
-                                                               in
-                                                               _handled_parseNum
-                                                                 (_x, 0)
-                                                             in
-                                                             _handled_toNum _i
-                                                           in
-                                                           _handled_op (_x :: []))
-                                                   in
-                                                   _handled_many _many1)
-                                                  >>= fun _b -> _b _xs
-                                                else _fail ()
-                                            end)
-                                      else _checkNums _xs)
-                              end
-                            in
-                            _checkNums
-                              [ "0"; "1"; "2"; "3"; "4"; "5"; "6"; "7"; "8"; "9" ]
-                          in
-                          _handled_many1 ()
-                        else
-                          value (fun (_s : string list) ->
-                              begin match _s with
-                              | [] -> _fail ()
-                              | _x :: _xs ->
-                                  if "(" = _x then
-                                    _handled_expr
-                                      ( (),
-                                        fun (_j : int) ->
-                                          value (fun (_s : string list) ->
-                                              begin match _s with
-                                              | [] -> _fail ()
-                                              | _x :: _xs ->
-                                                  if ")" = _x then
-                                                    begin match _xs with
-                                                    | [] -> _fail ()
-                                                    | _x :: _xs ->
-                                                        if "*" = _x then
-                                                          _term
-                                                            ( (),
-                                                              fun (_j : int) ->
-                                                                _k (_j * _j) )
-                                                          >>= fun _b -> _b _xs
-                                                        else _fail ()
-                                                    end
-                                                  else _fail ()
-                                              end) )
-                                    >>= fun _b -> _b _xs
-                                  else _fail ()
-                              end))
-                  in
-                  _factor ()
+                  (handler
+                     {
+                       value_clause =
+                         (fun (_i : int) ->
+                           value (fun (_s : string list) ->
+                               begin match _s with
+                               | [] -> _fail ()
+                               | _x :: _xs ->
+                                   if "*" = _x then
+                                     _term ((), fun (_j : int) -> _k (_i * _j))
+                                     >>= fun _b -> _b _xs
+                                   else _fail ()
+                               end));
+                       effect_clauses =
+                         (fun (type c)
+                           (op : c Effect.t)
+                           (k : (c, _) continuation)
+                         ->
+                           match op with
+                           | Symbol (_c : string) ->
+                               let _k y = resume_copy k y in
+                               value (fun (_s : string list) ->
+                                   begin match _s with
+                                   | [] -> _fail ()
+                                   | _x :: _xs ->
+                                       if _c = _x then _k _x >>= fun _b -> _b _xs
+                                       else _fail ()
+                                   end)
+                           | _ -> forward op k);
+                     }
+                     (fun (_x : string list -> int computation) -> value _x))
+                    (fun () -> _factor ())
                 else
-                  let rec _factor _x =
-                    call (Decide ()) (fun (_y : bool) ->
-                        if _y then
-                          let rec _handled_many1 _x =
-                            let rec _checkNums _x =
-                              begin match _x with
-                              | [] ->
-                                  _fail () >>= fun _x ->
-                                  let rec _handled_many _x =
-                                    call (Decide ()) (fun (_y : bool) ->
-                                        if _y then
-                                          (handler
-                                             {
-                                               value_clause =
-                                                 (fun (_xs : string list) ->
-                                                   let rec _handled_op _x =
-                                                     begin match _x with
-                                                     | [] -> value _xs
-                                                     | _x :: _xs ->
-                                                         value
-                                                           (_x
-                                                          :: _op (* @ *) _xs _xs)
-                                                     end
-                                                     >>= fun _i ->
-                                                     let rec _handled_toNum _x =
-                                                       let rec _handled_parseNum
-                                                           (_l, _v) =
-                                                         begin match _l with
-                                                         | [] -> value _v
-                                                         | _x :: _xs ->
-                                                             begin match _x with
-                                                             | "0" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 0) )
-                                                             | "1" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 1) )
-                                                             | "2" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 2) )
-                                                             | "3" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 3) )
-                                                             | "4" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 4) )
-                                                             | "5" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 5) )
-                                                             | "6" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 6) )
-                                                             | "7" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 7) )
-                                                             | "8" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 8) )
-                                                             | "9" ->
-                                                                 _parseNum
-                                                                   ( _xs,
-                                                                     _createNumber
-                                                                       (_v, 9) )
-                                                             | _ -> _fail ()
-                                                             end
-                                                         end
-                                                         >>= fun _y -> _k _y
-                                                       in
-                                                       _handled_parseNum (_x, 0)
-                                                     in
-                                                     _handled_toNum _i
-                                                   in
-                                                   _handled_op (_x :: []));
-                                               effect_clauses =
-                                                 (fun (type c)
-                                                   (op : c Effect.t)
-                                                   (k : (c, _) continuation)
-                                                 ->
-                                                   match op with
-                                                   | Symbol (_c : string) ->
-                                                       let _k y =
-                                                         resume_copy k y
-                                                       in
-                                                       value
-                                                         (fun
-                                                           (_s : string list) ->
-                                                           begin match _s with
-                                                           | [] -> _fail ()
-                                                           | _x :: _xs ->
-                                                               if _c = _x then
-                                                                 _k _x
-                                                                 >>= fun _b ->
-                                                                 _b _xs
-                                                               else _fail ()
-                                                           end)
-                                                   | _ -> forward op k);
-                                             }
-                                             (fun (_x :
-                                                    string list -> int computation)
-                                                -> value _x)) (fun () -> _x ())
-                                        else
-                                          let rec _handled_op _x =
-                                            (let _ys = [] in
-                                             begin match _x with
-                                             | [] -> value _ys
-                                             | _x :: _xs ->
-                                                 value (_x :: _op (* @ *) _xs _ys)
-                                             end)
-                                            >>= fun _i ->
-                                            let rec _handled_toNum _x =
-                                              let rec _handled_parseNum (_l, _v) =
-                                                begin match _l with
-                                                | [] -> value _v
-                                                | _x :: _xs ->
-                                                    begin match _x with
-                                                    | "0" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 0)
-                                                          )
-                                                    | "1" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 1)
-                                                          )
-                                                    | "2" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 2)
-                                                          )
-                                                    | "3" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 3)
-                                                          )
-                                                    | "4" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 4)
-                                                          )
-                                                    | "5" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 5)
-                                                          )
-                                                    | "6" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 6)
-                                                          )
-                                                    | "7" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 7)
-                                                          )
-                                                    | "8" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 8)
-                                                          )
-                                                    | "9" ->
-                                                        _parseNum
-                                                          ( _xs,
-                                                            _createNumber (_v, 9)
-                                                          )
-                                                    | _ -> _fail ()
-                                                    end
-                                                end
-                                                >>= fun _y -> _k _y
-                                              in
-                                              _handled_parseNum (_x, 0)
-                                            in
-                                            _handled_toNum _i
-                                          in
-                                          _handled_op (_x :: []))
-                                  in
-                                  _handled_many _many1
-                              | _x :: _xs ->
-                                  call (Decide ()) (fun (_y : bool) ->
-                                      if _y then
-                                        value (fun (_s : string list) ->
-                                            begin match _s with
-                                            | [] -> _fail ()
-                                            | _x :: _xs ->
-                                                if _x = _x then
-                                                  (let rec _handled_many _x =
-                                                     call (Decide ())
-                                                       (fun (_y : bool) ->
-                                                         if _y then
-                                                           (handler
-                                                              {
-                                                                value_clause =
-                                                                  (fun (_xs :
-                                                                         string
-                                                                         list)
-                                                                  ->
-                                                                    let rec _handled_op
-                                                                        _x =
-                                                                      begin match
-                                                                        _x
-                                                                      with
-                                                                      | [] ->
-                                                                          value
-                                                                            _xs
-                                                                      | _x :: _xs
-                                                                        ->
-                                                                          value
-                                                                            (_x
-                                                                           :: _op
-                                                                                (* @ *)
-                                                                                _xs
-                                                                                _xs
-                                                                            )
-                                                                      end
-                                                                      >>=
-                                                                      fun _i ->
-                                                                      let rec _handled_toNum
-                                                                          _x =
-                                                                        let rec _handled_parseNum
-                                                                            ( _l,
-                                                                              _v
-                                                                            ) =
-                                                                          begin match
-                                                                            _l
-                                                                          with
-                                                                          | [] ->
-                                                                              value
-                                                                                _v
-                                                                          | _x
-                                                                            :: _xs
-                                                                            ->
-                                                                              begin match
-                                                                                _x
-                                                                              with
-                                                                              | "0"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  0
-                                                                                  )
-                                                                                  )
-                                                                              | "1"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  1
-                                                                                  )
-                                                                                  )
-                                                                              | "2"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  2
-                                                                                  )
-                                                                                  )
-                                                                              | "3"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  3
-                                                                                  )
-                                                                                  )
-                                                                              | "4"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  4
-                                                                                  )
-                                                                                  )
-                                                                              | "5"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  5
-                                                                                  )
-                                                                                  )
-                                                                              | "6"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  6
-                                                                                  )
-                                                                                  )
-                                                                              | "7"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  7
-                                                                                  )
-                                                                                  )
-                                                                              | "8"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  8
-                                                                                  )
-                                                                                  )
-                                                                              | "9"
-                                                                                ->
-                                                                                  _parseNum
-                                                                                  ( 
-                                                                                  _xs,
-                                                                                  _createNumber
-                                                                                  ( 
-                                                                                  _v,
-                                                                                  9
-                                                                                  )
-                                                                                  )
-                                                                              | _
-                                                                                ->
-                                                                                  _fail
-                                                                                  ()
-                                                                              end
-                                                                          end
-                                                                          >>=
-                                                                          fun _y
-                                                                          -> _k _y
-                                                                        in
-                                                                        _handled_parseNum
-                                                                          (_x, 0)
-                                                                      in
-                                                                      _handled_toNum
-                                                                        _i
-                                                                    in
-                                                                    _handled_op
-                                                                      (_x :: []));
-                                                                effect_clauses =
-                                                                  (fun (type c)
-                                                                    (op :
-                                                                      c Effect.t)
-                                                                    (k :
-                                                                      ( c,
-                                                                        _ )
-                                                                      continuation)
-                                                                  ->
-                                                                    match op with
-                                                                    | Symbol
-                                                                        (_c :
-                                                                          string)
-                                                                      ->
-                                                                        let _k y =
-                                                                          resume_copy
-                                                                            k y
-                                                                        in
-                                                                        value
-                                                                          (fun
-                                                                            (_s :
-                                                                              string
-                                                                              list)
-                                                                          ->
-                                                                            begin match
-                                                                              _s
-                                                                            with
-                                                                            | []
-                                                                              ->
-                                                                                _fail
-                                                                                  ()
-                                                                            | _x
-                                                                              :: _xs
-                                                                              ->
-                                                                                if
-                                                                                  _c
-                                                                                  = 
-                                                                                  _x
-                                                                                then
-                                                                                  _k
-                                                                                  _x
-                                                                                  >>=
-                                                                                  fun 
-                                                                                  _b
-                                                                                  ->
-                                                                                  _b
-                                                                                  _xs
-                                                                                else
-                                                                                  _fail
-                                                                                  ()
-                                                                            end)
-                                                                    | _ ->
-                                                                        forward op
-                                                                          k);
-                                                              }
-                                                              (fun (_x :
-                                                                     string list ->
-                                                                     int
-                                                                     computation)
-                                                                 -> value _x))
-                                                             (fun () -> _x ())
-                                                         else
-                                                           let rec _handled_op _x
-                                                               =
-                                                             (let _ys = [] in
-                                                              begin match _x with
-                                                              | [] -> value _ys
-                                                              | _x :: _xs ->
-                                                                  value
-                                                                    (_x
-                                                                   :: _op (* @ *)
-                                                                        _xs _ys)
-                                                              end)
-                                                             >>= fun _i ->
-                                                             let rec _handled_toNum
-                                                                 _x =
-                                                               let rec _handled_parseNum
-                                                                   (_l, _v) =
-                                                                 begin match
-                                                                   _l
-                                                                 with
-                                                                 | [] -> value _v
-                                                                 | _x :: _xs ->
-                                                                     begin match
-                                                                       _x
-                                                                     with
-                                                                     | "0" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 0
-                                                                               )
-                                                                           )
-                                                                     | "1" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 1
-                                                                               )
-                                                                           )
-                                                                     | "2" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 2
-                                                                               )
-                                                                           )
-                                                                     | "3" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 3
-                                                                               )
-                                                                           )
-                                                                     | "4" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 4
-                                                                               )
-                                                                           )
-                                                                     | "5" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 5
-                                                                               )
-                                                                           )
-                                                                     | "6" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 6
-                                                                               )
-                                                                           )
-                                                                     | "7" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 7
-                                                                               )
-                                                                           )
-                                                                     | "8" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 8
-                                                                               )
-                                                                           )
-                                                                     | "9" ->
-                                                                         _parseNum
-                                                                           ( _xs,
-                                                                             _createNumber
-                                                                               ( _v,
-                                                                                 9
-                                                                               )
-                                                                           )
-                                                                     | _ ->
-                                                                         _fail ()
-                                                                     end
-                                                                 end
-                                                                 >>= fun _y ->
-                                                                 _k _y
-                                                               in
-                                                               _handled_parseNum
-                                                                 (_x, 0)
-                                                             in
-                                                             _handled_toNum _i
-                                                           in
-                                                           _handled_op (_x :: []))
-                                                   in
-                                                   _handled_many _many1)
-                                                  >>= fun _b -> _b _xs
-                                                else _fail ()
-                                            end)
-                                      else _checkNums _xs)
-                              end
-                            in
-                            _checkNums
-                              [ "0"; "1"; "2"; "3"; "4"; "5"; "6"; "7"; "8"; "9" ]
-                          in
-                          _handled_many1 ()
-                        else
-                          value (fun (_s : string list) ->
-                              begin match _s with
-                              | [] -> _fail ()
-                              | _x :: _xs ->
-                                  if "(" = _x then
-                                    _handled_expr
-                                      ( (),
-                                        fun (_j : int) ->
-                                          value (fun (_s : string list) ->
-                                              begin match _s with
-                                              | [] -> _fail ()
-                                              | _x :: _xs ->
-                                                  if ")" = _x then
-                                                    _k _j >>= fun _b -> _b _xs
-                                                  else _fail ()
-                                              end) )
-                                    >>= fun _b -> _b _xs
-                                  else _fail ()
-                              end))
-                  in
-                  _factor ())
+                  (handler
+                     {
+                       value_clause = (fun (_y : int) -> _k _y);
+                       effect_clauses =
+                         (fun (type c)
+                           (op : c Effect.t)
+                           (k : (c, _) continuation)
+                         ->
+                           match op with
+                           | Symbol (_c : string) ->
+                               let _k y = resume_copy k y in
+                               value (fun (_s : string list) ->
+                                   begin match _s with
+                                   | [] -> _fail ()
+                                   | _x :: _xs ->
+                                       if _c = _x then _k _x >>= fun _b -> _b _xs
+                                       else _fail ()
+                                   end)
+                           | _ -> forward op k);
+                     }
+                     (fun (_x : string list -> int computation) -> value _x))
+                    (fun () -> _factor ()))
           in
           _term ((), fun (_y : int) -> _k _y))
   
@@ -5055,11 +2554,7 @@
                   | _ -> assert false);
             }
             (fun (_x : intlist) -> _x)) (fun () ->
-             let rec _f _x =
-               call (Decide ()) (fun (_y : bool) ->
-                   if _y then value 2 else value 3)
-             in
-             _f ())))
+             call (Decide ()) (fun (_y : bool) -> if _y then value 2 else value 3))))
   ======================================================================
   codegen/pm-2_passes.eff
   ----------------------------------------------------------------------
@@ -5118,14 +2613,11 @@
            | IntCons (_z, _zs) -> IntCons (_z, _concat _zs _x)
            end
          in
-         let rec _f _x =
-           let _k =
-            fun (_y : bool) ->
-             if _y then IntCons (2, IntNil) else IntCons (3, IntNil)
-           in
-           _concat (_k true) (_k false)
+         let _k =
+          fun (_y : bool) ->
+           if _y then IntCons (2, IntNil) else IntCons (3, IntNil)
          in
-         _f ()))
+         _concat (_k true) (_k false)))
   ======================================================================
   codegen/pm-3_passes.eff
   ----------------------------------------------------------------------
@@ -5552,10 +3044,7 @@
       c
   ;;
   
-  _top_handler (fun () ->
-      value
-        (let rec _f _x = () in
-         _f 1))
+  _top_handler (fun () -> value ())
   ======================================================================
   codegen/rec2.eff
   ----------------------------------------------------------------------
@@ -7009,95 +4498,88 @@
              _k false >>= fun _b -> value (_b _b)
          end
        in
-       let rec _explore (_x, _k) =
-         begin match _x with
-         | Empty ->
-             fun (_s : intlist) ->
-               begin match _s with
-               | Cons (_x, _rest) ->
-                   (closed_handler
-                      {
-                        value_clause =
-                          (fun (_y : intlist) -> fun (_ : intlist) -> _y);
-                        effect_clauses =
-                          (fun (type c)
-                            (op : c Effect.t)
-                            (k : (c, _) continuation)
-                          ->
-                            match op with
-                            | Get (() : unit) ->
-                                let _k y = resume_copy k y in
-                                fun (_s : intlist) ->
-                                  begin match _s with
-                                  | Cons (_x, _rest) -> _k _x _rest
-                                  | Nil -> Nil
-                                  end
-                            | _ -> assert false);
-                      }
-                      (fun (_x : intlist -> intlist) -> _x))
-                     (fun () -> _k _x)
-                     _rest
-               | Nil -> Nil
-               end
-         | Node (_left, _x, _right) ->
-             let _k =
-              fun (_y : bool) ->
-               if _y then _explore (_left, fun (_b : int) -> _k (_x - (3 * _b)))
-               else _explore (_right, fun (_b : int) -> _k (_x - (3 * _b)))
-             in
-             (closed_handler
-                {
-                  value_clause =
-                    (fun (_b : intlist) ->
-                      let rec _handled_op _x =
-                        (closed_handler
-                           {
-                             value_clause =
-                               (fun (_b : intlist) ->
-                                 let _y =
-                                   begin match _x with
-                                   | Nil -> _b
-                                   | Cons (_x, _xs) ->
-                                       Cons (_x, _op (* @ *) _xs _b)
-                                   end
-                                 in
-                                 fun (_ : intlist) -> _y);
-                             effect_clauses =
-                               (fun (type c)
-                                 (op : c Effect.t)
-                                 (k : (c, _) continuation)
-                               ->
-                                 match op with
-                                 | Get (() : unit) ->
-                                     let _k y = resume_copy k y in
-                                     fun (_s : intlist) ->
-                                       begin match _s with
-                                       | Cons (_x, _rest) -> _k _x _rest
-                                       | Nil -> Nil
-                                       end
-                                 | _ -> assert false);
-                           }
-                           (fun (_x : intlist -> intlist) -> _x)) (fun () ->
-                            _k false)
-                      in
-                      _handled_op _b);
-                  effect_clauses =
-                    (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
-                      match op with
-                      | Get (() : unit) ->
-                          let _k y = resume_copy k y in
-                          fun (_s : intlist) ->
-                            begin match _s with
-                            | Cons (_x, _rest) -> _k _x _rest
-                            | Nil -> Nil
-                            end
-                      | _ -> assert false);
-                }
-                (fun (_x : intlist -> intlist) -> _x)) (fun () -> _k true)
-         end
-       in
-       _explore
-         (_tester _m, fun (_x : int) -> value (Cons (_x, Nil)))
+       (let _x, _k = (_tester _m, fun (_x : int) -> value (Cons (_x, Nil))) in
+        begin match _x with
+        | Empty ->
+            fun (_s : intlist) ->
+              begin match _s with
+              | Cons (_x, _rest) ->
+                  (closed_handler
+                     {
+                       value_clause =
+                         (fun (_y : intlist) -> fun (_ : intlist) -> _y);
+                       effect_clauses =
+                         (fun (type c)
+                           (op : c Effect.t)
+                           (k : (c, _) continuation)
+                         ->
+                           match op with
+                           | Get (() : unit) ->
+                               let _k y = resume_copy k y in
+                               fun (_s : intlist) ->
+                                 begin match _s with
+                                 | Cons (_x, _rest) -> _k _x _rest
+                                 | Nil -> Nil
+                                 end
+                           | _ -> assert false);
+                     }
+                     (fun (_x : intlist -> intlist) -> _x))
+                    (fun () -> _k _x)
+                    _rest
+              | Nil -> Nil
+              end
+        | Node (_left, _x, _right) ->
+            let _k =
+             fun (_y : bool) ->
+              if _y then _explore (_left, fun (_b : int) -> _k (_x - (3 * _b)))
+              else _explore (_right, fun (_b : int) -> _k (_x - (3 * _b)))
+            in
+            (closed_handler
+               {
+                 value_clause =
+                   (fun (_b : intlist) ->
+                     (closed_handler
+                        {
+                          value_clause =
+                            (fun (_b : intlist) ->
+                              let _y =
+                                begin match _b with
+                                | Nil -> _b
+                                | Cons (_x, _xs) -> Cons (_x, _op (* @ *) _xs _b)
+                                end
+                              in
+                              fun (_ : intlist) -> _y);
+                          effect_clauses =
+                            (fun (type c)
+                              (op : c Effect.t)
+                              (k : (c, _) continuation)
+                            ->
+                              match op with
+                              | Get (() : unit) ->
+                                  let _k y = resume_copy k y in
+                                  fun (_s : intlist) ->
+                                    begin match _s with
+                                    | Cons (_x, _rest) -> _k _x _rest
+                                    | Nil -> Nil
+                                    end
+                              | _ -> assert false);
+                        }
+                        (fun (_x : intlist -> intlist) -> _x)) (fun () ->
+                         _k false));
+                 effect_clauses =
+                   (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+                     match op with
+                     | Get (() : unit) ->
+                         let _k y = resume_copy k y in
+                         fun (_s : intlist) ->
+                           begin match _s with
+                           | Cons (_x, _rest) -> _k _x _rest
+                           | Nil -> Nil
+                           end
+                     | _ -> assert false);
+               }
+               (fun (_x : intlist -> intlist) -> _x)) (fun () -> _k true)
+        end)
          (_populate_leafs 0 154))
   
   let test_leaf_state = _test_leaf_state
@@ -7133,99 +4615,93 @@
                      _k false >>= fun _b -> value (_b _b)
                  end
                in
-               let rec _explore (_x, _k) =
-                 begin match _x with
-                 | Empty ->
-                     fun (_s : intlist) ->
-                       begin match _s with
-                       | Cons (_x, _rest) ->
-                           (closed_handler
-                              {
-                                value_clause =
-                                  (fun (_y : intlist) -> fun (_ : intlist) -> _y);
-                                effect_clauses =
-                                  (fun (type c)
-                                    (op : c Effect.t)
-                                    (k : (c, _) continuation)
-                                  ->
-                                    match op with
-                                    | Get (() : unit) ->
-                                        let _k y = resume_copy k y in
-                                        fun (_s : intlist) ->
-                                          begin match _s with
-                                          | Cons (_x, _rest) -> _k _x _rest
-                                          | Nil -> Nil
-                                          end
-                                    | _ -> assert false);
-                              }
-                              (fun (_x : intlist -> intlist) -> _x))
-                             (fun () -> _k _x)
-                             _rest
-                       | Nil -> Nil
-                       end
-                 | Node (_left, _x, _right) ->
-                     let _k =
-                      fun (_y : bool) ->
-                       if _y then
-                         _explore (_left, fun (_b : int) -> _k (_x - (3 * _b)))
-                       else _explore (_right, fun (_b : int) -> _k (_x - (3 * _b)))
-                     in
-                     (closed_handler
-                        {
-                          value_clause =
-                            (fun (_b : intlist) ->
-                              let rec _handled_op _x =
-                                (closed_handler
-                                   {
-                                     value_clause =
-                                       (fun (_b : intlist) ->
-                                         let _y =
-                                           begin match _x with
-                                           | Nil -> _b
-                                           | Cons (_x, _xs) ->
-                                               Cons (_x, _op (* @ *) _xs _b)
-                                           end
-                                         in
-                                         fun (_ : intlist) -> _y);
-                                     effect_clauses =
-                                       (fun (type c)
-                                         (op : c Effect.t)
-                                         (k : (c, _) continuation)
-                                       ->
-                                         match op with
-                                         | Get (() : unit) ->
-                                             let _k y = resume_copy k y in
-                                             fun (_s : intlist) ->
-                                               begin match _s with
-                                               | Cons (_x, _rest) -> _k _x _rest
-                                               | Nil -> Nil
-                                               end
-                                         | _ -> assert false);
-                                   }
-                                   (fun (_x : intlist -> intlist) -> _x))
-                                  (fun () -> _k false)
-                              in
-                              _handled_op _b);
-                          effect_clauses =
-                            (fun (type c)
-                              (op : c Effect.t)
-                              (k : (c, _) continuation)
-                            ->
-                              match op with
-                              | Get (() : unit) ->
-                                  let _k y = resume_copy k y in
-                                  fun (_s : intlist) ->
-                                    begin match _s with
-                                    | Cons (_x, _rest) -> _k _x _rest
-                                    | Nil -> Nil
-                                    end
-                              | _ -> assert false);
-                        }
-                        (fun (_x : intlist -> intlist) -> _x)) (fun () -> _k true)
-                 end
-               in
-               _explore
-                 (____t, fun (_x : int) -> value (Cons (_x, Nil)))
+               (let _x, _k = (____t, fun (_x : int) -> value (Cons (_x, Nil))) in
+                begin match _x with
+                | Empty ->
+                    fun (_s : intlist) ->
+                      begin match _s with
+                      | Cons (_x, _rest) ->
+                          (closed_handler
+                             {
+                               value_clause =
+                                 (fun (_y : intlist) -> fun (_ : intlist) -> _y);
+                               effect_clauses =
+                                 (fun (type c)
+                                   (op : c Effect.t)
+                                   (k : (c, _) continuation)
+                                 ->
+                                   match op with
+                                   | Get (() : unit) ->
+                                       let _k y = resume_copy k y in
+                                       fun (_s : intlist) ->
+                                         begin match _s with
+                                         | Cons (_x, _rest) -> _k _x _rest
+                                         | Nil -> Nil
+                                         end
+                                   | _ -> assert false);
+                             }
+                             (fun (_x : intlist -> intlist) -> _x))
+                            (fun () -> _k _x)
+                            _rest
+                      | Nil -> Nil
+                      end
+                | Node (_left, _x, _right) ->
+                    let _k =
+                     fun (_y : bool) ->
+                      if _y then
+                        _explore (_left, fun (_b : int) -> _k (_x - (3 * _b)))
+                      else _explore (_right, fun (_b : int) -> _k (_x - (3 * _b)))
+                    in
+                    (closed_handler
+                       {
+                         value_clause =
+                           (fun (_b : intlist) ->
+                             (closed_handler
+                                {
+                                  value_clause =
+                                    (fun (_b : intlist) ->
+                                      let _y =
+                                        begin match _b with
+                                        | Nil -> _b
+                                        | Cons (_x, _xs) ->
+                                            Cons (_x, _op (* @ *) _xs _b)
+                                        end
+                                      in
+                                      fun (_ : intlist) -> _y);
+                                  effect_clauses =
+                                    (fun (type c)
+                                      (op : c Effect.t)
+                                      (k : (c, _) continuation)
+                                    ->
+                                      match op with
+                                      | Get (() : unit) ->
+                                          let _k y = resume_copy k y in
+                                          fun (_s : intlist) ->
+                                            begin match _s with
+                                            | Cons (_x, _rest) -> _k _x _rest
+                                            | Nil -> Nil
+                                            end
+                                      | _ -> assert false);
+                                }
+                                (fun (_x : intlist -> intlist) -> _x)) (fun () ->
+                                 _k false));
+                         effect_clauses =
+                           (fun (type c)
+                             (op : c Effect.t)
+                             (k : (c, _) continuation)
+                           ->
+                             match op with
+                             | Get (() : unit) ->
+                                 let _k y = resume_copy k y in
+                                 fun (_s : intlist) ->
+                                   begin match _s with
+                                   | Cons (_x, _rest) -> _k _x _rest
+                                   | Nil -> Nil
+                                   end
+                             | _ -> assert false);
+                       }
+                       (fun (_x : intlist -> intlist) -> _x)) (fun () -> _k true)
+                end)
                  ____leafs))
     in
     _looper 100 0
@@ -7258,67 +4734,13 @@
                  _k false >>= fun _b -> value (_b _b))
          end
        in
-       let rec _explore (_x, _k) (_x : int) =
-         begin match _x with
-         | Empty ->
-             (closed_handler
-                {
-                  value_clause = (fun (_y : intlist) -> fun (_ : int) -> _y);
-                  effect_clauses =
-                    (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
-                      match op with
-                      | Get (() : unit) ->
-                          let _k y = resume_copy k y in
-                          fun (_s : int) -> _k _s _s
-                      | Set (_s : int) ->
-                          let _k y = resume_copy k y in
-                          fun (_ : int) -> _k () _s
-                      | _ -> assert false);
-                }
-                (fun (_x : int -> intlist) -> _x))
-               (fun () -> _k _x)
-               _x
-         | Node (_left, _x, _right) ->
-             (let _k =
-               fun (_y : bool) ->
-                if _y then _explore (_left, fun (_b : int) -> _k (_x - (3 * _b)))
-                else _explore (_right, fun (_b : int) -> _k (_x - (3 * _b)))
-              in
+       (let _x, _k = (_tester _m, fun (_x : int) -> value (Cons (_x, Nil))) in
+        fun (_x : int) ->
+          begin match _x with
+          | Empty ->
               (closed_handler
                  {
-                   value_clause =
-                     (fun (_b : intlist) ->
-                       let rec _handled_op _x =
-                         (closed_handler
-                            {
-                              value_clause =
-                                (fun (_b : intlist) ->
-                                  let _y =
-                                    begin match _x with
-                                    | Nil -> _b
-                                    | Cons (_x, _xs) ->
-                                        Cons (_x, _op (* @ *) _xs _b)
-                                    end
-                                  in
-                                  fun (_ : int) -> _y);
-                              effect_clauses =
-                                (fun (type c)
-                                  (op : c Effect.t)
-                                  (k : (c, _) continuation)
-                                ->
-                                  match op with
-                                  | Get (() : unit) ->
-                                      let _k y = resume_copy k y in
-                                      fun (_s : int) -> _k _s _s
-                                  | Set (_s : int) ->
-                                      let _k y = resume_copy k y in
-                                      fun (_ : int) -> _k () _s
-                                  | _ -> assert false);
-                            }
-                            (fun (_x : int -> intlist) -> _x)) (fun () ->
-                             _k false)
-                       in
-                       _handled_op _b);
+                   value_clause = (fun (_y : intlist) -> fun (_ : int) -> _y);
                    effect_clauses =
                      (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
                        match op with
@@ -7330,11 +4752,61 @@
                            fun (_ : int) -> _k () _s
                        | _ -> assert false);
                  }
-                 (fun (_x : int -> intlist) -> _x)) (fun () -> _k true))
-               (_x * _x)
-         end
-       in
-       _explore (_tester _m, fun (_x : int) -> value (Cons (_x, Nil))) (( ~- ) 1))
+                 (fun (_x : int -> intlist) -> _x))
+                (fun () -> _k _x)
+                _x
+          | Node (_left, _x, _right) ->
+              (let _k =
+                fun (_y : bool) ->
+                 if _y then _explore (_left, fun (_b : int) -> _k (_x - (3 * _b)))
+                 else _explore (_right, fun (_b : int) -> _k (_x - (3 * _b)))
+               in
+               (closed_handler
+                  {
+                    value_clause =
+                      (fun (_b : intlist) ->
+                        (closed_handler
+                           {
+                             value_clause =
+                               (fun (_b : intlist) ->
+                                 let _y =
+                                   begin match _b with
+                                   | Nil -> _b
+                                   | Cons (_x, _xs) ->
+                                       Cons (_x, _op (* @ *) _xs _b)
+                                   end
+                                 in
+                                 fun (_ : int) -> _y);
+                             effect_clauses =
+                               (fun (type c)
+                                 (op : c Effect.t)
+                                 (k : (c, _) continuation)
+                               ->
+                                 match op with
+                                 | Get (() : unit) ->
+                                     let _k y = resume_copy k y in
+                                     fun (_s : int) -> _k _s _s
+                                 | Set (_s : int) ->
+                                     let _k y = resume_copy k y in
+                                     fun (_ : int) -> _k () _s
+                                 | _ -> assert false);
+                           }
+                           (fun (_x : int -> intlist) -> _x)) (fun () -> _k false));
+                    effect_clauses =
+                      (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+                        match op with
+                        | Get (() : unit) ->
+                            let _k y = resume_copy k y in
+                            fun (_s : int) -> _k _s _s
+                        | Set (_s : int) ->
+                            let _k y = resume_copy k y in
+                            fun (_ : int) -> _k () _s
+                        | _ -> assert false);
+                  }
+                  (fun (_x : int -> intlist) -> _x)) (fun () -> _k true))
+                (_x * _x)
+          end)
+         (( ~- ) 1))
   
   let test_leaf_state_update = _test_leaf_state_update
   
@@ -7371,73 +4843,14 @@
                          _k false >>= fun _b -> value (_b _b))
                  end
                in
-               let rec _explore (_x, _k) (_x : int) =
-                 begin match _x with
-                 | Empty ->
-                     (closed_handler
-                        {
-                          value_clause =
-                            (fun (_y : intlist) -> fun (_ : int) -> _y);
-                          effect_clauses =
-                            (fun (type c)
-                              (op : c Effect.t)
-                              (k : (c, _) continuation)
-                            ->
-                              match op with
-                              | Get (() : unit) ->
-                                  let _k y = resume_copy k y in
-                                  fun (_s : int) -> _k _s _s
-                              | Set (_s : int) ->
-                                  let _k y = resume_copy k y in
-                                  fun (_ : int) -> _k () _s
-                              | _ -> assert false);
-                        }
-                        (fun (_x : int -> intlist) -> _x))
-                       (fun () -> _k _x)
-                       _x
-                 | Node (_left, _x, _right) ->
-                     (let _k =
-                       fun (_y : bool) ->
-                        if _y then
-                          _explore (_left, fun (_b : int) -> _k (_x - (3 * _b)))
-                        else
-                          _explore (_right, fun (_b : int) -> _k (_x - (3 * _b)))
-                      in
+               (let _x, _k = (____t, fun (_x : int) -> value (Cons (_x, Nil))) in
+                fun (_x : int) ->
+                  begin match _x with
+                  | Empty ->
                       (closed_handler
                          {
                            value_clause =
-                             (fun (_b : intlist) ->
-                               let rec _handled_op _x =
-                                 (closed_handler
-                                    {
-                                      value_clause =
-                                        (fun (_b : intlist) ->
-                                          let _y =
-                                            begin match _x with
-                                            | Nil -> _b
-                                            | Cons (_x, _xs) ->
-                                                Cons (_x, _op (* @ *) _xs _b)
-                                            end
-                                          in
-                                          fun (_ : int) -> _y);
-                                      effect_clauses =
-                                        (fun (type c)
-                                          (op : c Effect.t)
-                                          (k : (c, _) continuation)
-                                        ->
-                                          match op with
-                                          | Get (() : unit) ->
-                                              let _k y = resume_copy k y in
-                                              fun (_s : int) -> _k _s _s
-                                          | Set (_s : int) ->
-                                              let _k y = resume_copy k y in
-                                              fun (_ : int) -> _k () _s
-                                          | _ -> assert false);
-                                    }
-                                    (fun (_x : int -> intlist) -> _x)) (fun () ->
-                                     _k false)
-                               in
-                               _handled_op _b);
+                             (fun (_y : intlist) -> fun (_ : int) -> _y);
                            effect_clauses =
                              (fun (type c)
                                (op : c Effect.t)
@@ -7452,12 +4865,66 @@
                                    fun (_ : int) -> _k () _s
                                | _ -> assert false);
                          }
-                         (fun (_x : int -> intlist) -> _x)) (fun () -> _k true))
-                       (_x * _x)
-                 end
-               in
-               _explore
-                 (____t, fun (_x : int) -> value (Cons (_x, Nil)))
+                         (fun (_x : int -> intlist) -> _x))
+                        (fun () -> _k _x)
+                        _x
+                  | Node (_left, _x, _right) ->
+                      (let _k =
+                        fun (_y : bool) ->
+                         if _y then
+                           _explore (_left, fun (_b : int) -> _k (_x - (3 * _b)))
+                         else
+                           _explore (_right, fun (_b : int) -> _k (_x - (3 * _b)))
+                       in
+                       (closed_handler
+                          {
+                            value_clause =
+                              (fun (_b : intlist) ->
+                                (closed_handler
+                                   {
+                                     value_clause =
+                                       (fun (_b : intlist) ->
+                                         let _y =
+                                           begin match _b with
+                                           | Nil -> _b
+                                           | Cons (_x, _xs) ->
+                                               Cons (_x, _op (* @ *) _xs _b)
+                                           end
+                                         in
+                                         fun (_ : int) -> _y);
+                                     effect_clauses =
+                                       (fun (type c)
+                                         (op : c Effect.t)
+                                         (k : (c, _) continuation)
+                                       ->
+                                         match op with
+                                         | Get (() : unit) ->
+                                             let _k y = resume_copy k y in
+                                             fun (_s : int) -> _k _s _s
+                                         | Set (_s : int) ->
+                                             let _k y = resume_copy k y in
+                                             fun (_ : int) -> _k () _s
+                                         | _ -> assert false);
+                                   }
+                                   (fun (_x : int -> intlist) -> _x)) (fun () ->
+                                    _k false));
+                            effect_clauses =
+                              (fun (type c)
+                                (op : c Effect.t)
+                                (k : (c, _) continuation)
+                              ->
+                                match op with
+                                | Get (() : unit) ->
+                                    let _k y = resume_copy k y in
+                                    fun (_s : int) -> _k _s _s
+                                | Set (_s : int) ->
+                                    let _k y = resume_copy k y in
+                                    fun (_ : int) -> _k () _s
+                                | _ -> assert false);
+                          }
+                          (fun (_x : int -> intlist) -> _x)) (fun () -> _k true))
+                        (_x * _x)
+                  end)
                  (( ~- ) 1)))
     in
     _looper 100 0
