@@ -258,6 +258,12 @@ and cast_computation state comp coer =
   | Term.LetRec (defs, comp), _ when state.config.push_coercions ->
       (* Push-Co-Rec-Fun *)
       Term.letRec (defs, cast_computation state comp coer)
+  | Term.Match (expr, cases), _ when state.config.push_coercions ->
+      (* Push-Co-Match, which the paper does not have *)
+      let _, drty = coer.ty in
+      Term.match_
+        (expr, List.map (fun abs -> cast_abstraction state abs coer) cases)
+        drty
   | _, _ -> Term.castComp (comp, coer)
 
 and cast_abstraction state { term = pat, comp; _ } coer =

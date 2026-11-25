@@ -862,8 +862,7 @@
   let rec _loop_latent _x =
     if _x = 0 then Value ()
     else if _x < 0 then
-      Call
-        (Fail, (), fun (_y : empty) -> Value (match _y with _ -> assert false))
+      Call (Fail, (), fun (_y : empty) -> match _y with _ -> assert false)
     else _loop_latent (_x - 1)
   
   let loop_latent = _loop_latent
@@ -1360,7 +1359,7 @@
   
   let _fail =
    fun (() : unit) ->
-    Call (Fail, (), fun (_y : empty) -> Value (match _y with _ -> assert false))
+    Call (Fail, (), fun (_y : empty) -> match _y with _ -> assert false)
   
   let fail = _fail
   
@@ -1628,7 +1627,7 @@
         }
         (fun (_x : intlist) -> Value _x))
        (let rec _f _x =
-          Call (Decide, (), fun (_y : bool) -> Value (if _y then 2 else 3))
+          Call (Decide, (), fun (_y : bool) -> if _y then Value 2 else Value 3)
         in
         _f ()))
   ======================================================================
@@ -1671,7 +1670,9 @@
     end
   in
   let rec _f _x =
-    let _k = fun (_y : bool) -> IntCons ((if _y then 2 else 3), IntNil) in
+    let _k =
+     fun (_y : bool) -> if _y then IntCons (2, IntNil) else IntCons (3, IntNil)
+    in
     _concat (_k true) (_k false)
   in
   _f ()
@@ -1710,11 +1711,18 @@
   in
   let _k =
    fun (_y : bool) ->
-    let _k =
-     fun (_y : bool) ->
-      IntCons (((if _y then 10 else 20) - if _y then 0 else 5), IntNil)
-    in
-    _concat (_k true) (_k false)
+    if _y then
+      let _k =
+       fun (_y : bool) ->
+        if _y then IntCons (10 - 0, IntNil) else IntCons (10 - 5, IntNil)
+      in
+      _concat (_k true) (_k false)
+    else
+      let _k =
+       fun (_y : bool) ->
+        if _y then IntCons (20 - 0, IntNil) else IntCons (20 - 5, IntNil)
+      in
+      _concat (_k true) (_k false)
   in
   _concat (_k true) (_k false)
   ======================================================================
@@ -1819,8 +1827,7 @@
   let rec _choose _x =
     begin match _x with
     | RowsEmpty ->
-        Call
-          (Fail, (), fun (_y : empty) -> Value (match _y with _ -> assert false))
+        Call (Fail, (), fun (_y : empty) -> match _y with _ -> assert false)
     | RowsCons (_x, _xs') ->
         Call (Decide, (), fun (_y : bool) -> if _y then Value _x else _choose _xs')
     end
@@ -1920,8 +1927,7 @@
      Value (_queens _number_of_queens))
     >>= fun _b ->
     _b (fun (() : unit) ->
-        Call
-          (Fail, (), fun (_y : empty) -> Value (match _y with _ -> assert false)))
+        Call (Fail, (), fun (_y : empty) -> match _y with _ -> assert false))
   
   let queens_one_cps = _queens_one_cps
   ======================================================================
@@ -2962,8 +2968,8 @@
          | Node (_left, _x, _right) ->
              let _k =
               fun (_y : bool) ->
-               _explore
-                 ((if _y then _left else _right), fun (_b : int) -> _k (_op _x _b))
+               if _y then _explore (_left, fun (_b : int) -> _k (_op _x _b))
+               else _explore (_right, fun (_b : int) -> _k (_op _x _b))
              in
              _k true >>= fun _b ->
              _k false >>= fun _b -> Value (_op (* @ *) _b _b)
@@ -3009,8 +3015,8 @@
          | Node (_left, _x, _right) ->
              let _k =
               fun (_y : bool) ->
-               _explore
-                 ((if _y then _left else _right), fun (_b : int) -> _k (_op _x _b))
+               if _y then _explore (_left, fun (_b : int) -> _k (_op _x _b))
+               else _explore (_right, fun (_b : int) -> _k (_op _x _b))
              in
              force_unsafe
                ((handler
@@ -3103,9 +3109,9 @@
                  | Node (_left, _x, _right) ->
                      let _k =
                       fun (_y : bool) ->
-                       _explore
-                         ( (if _y then _left else _right),
-                           fun (_b : int) -> _k (_op _x _b) )
+                       if _y then
+                         _explore (_left, fun (_b : int) -> _k (_op _x _b))
+                       else _explore (_right, fun (_b : int) -> _k (_op _x _b))
                      in
                      _k true >>= fun _b ->
                      _k false >>= fun _b -> Value (_op (* @ *) _b _b)
@@ -3151,9 +3157,9 @@
                  | Node (_left, _x, _right) ->
                      let _k =
                       fun (_y : bool) ->
-                       _explore
-                         ( (if _y then _left else _right),
-                           fun (_b : int) -> _k (_op _x _b) )
+                       if _y then
+                         _explore (_left, fun (_b : int) -> _k (_op _x _b))
+                       else _explore (_right, fun (_b : int) -> _k (_op _x _b))
                      in
                      force_unsafe
                        ((handler
@@ -3248,9 +3254,8 @@
                  fun (_y : unit) ->
                    let _k =
                     fun (_y : bool) ->
-                     _explore
-                       ( (if _y then _left else _right),
-                         fun (_b : int) -> _k (_op _x _b) )
+                     if _y then _explore (_left, fun (_b : int) -> _k (_op _x _b))
+                     else _explore (_right, fun (_b : int) -> _k (_op _x _b))
                    in
                    _k true >>= fun _b ->
                    _k false >>= fun _b -> Value (_op (* @ *) _b _b) )
@@ -3291,9 +3296,8 @@
          | Node (_left, _x, _right) ->
              (let _k =
                fun (_y : bool) ->
-                _explore
-                  ( (if _y then _left else _right),
-                    fun (_b : int) -> _k (_op _x _b) )
+                if _y then _explore (_left, fun (_b : int) -> _k (_op _x _b))
+                else _explore (_right, fun (_b : int) -> _k (_op _x _b))
               in
               force_unsafe
                 ((handler
@@ -3386,9 +3390,10 @@
                          fun (_y : unit) ->
                            let _k =
                             fun (_y : bool) ->
-                             _explore
-                               ( (if _y then _left else _right),
-                                 fun (_b : int) -> _k (_op _x _b) )
+                             if _y then
+                               _explore (_left, fun (_b : int) -> _k (_op _x _b))
+                             else
+                               _explore (_right, fun (_b : int) -> _k (_op _x _b))
                            in
                            _k true >>= fun _b ->
                            _k false >>= fun _b -> Value (_op (* @ *) _b _b) )
@@ -3431,9 +3436,9 @@
                  | Node (_left, _x, _right) ->
                      (let _k =
                        fun (_y : bool) ->
-                        _explore
-                          ( (if _y then _left else _right),
-                            fun (_b : int) -> _k (_op _x _b) )
+                        if _y then
+                          _explore (_left, fun (_b : int) -> _k (_op _x _b))
+                        else _explore (_right, fun (_b : int) -> _k (_op _x _b))
                       in
                       force_unsafe
                         ((handler
@@ -3526,9 +3531,8 @@
          | Node (_left, _x, _right) ->
              (let _k =
                fun (_y : bool) ->
-                _explore
-                  ( (if _y then _left else _right),
-                    fun (_b : int) -> _k (_op _x _b) )
+                if _y then _explore (_left, fun (_b : int) -> _k (_op _x _b))
+                else _explore (_right, fun (_b : int) -> _k (_op _x _b))
               in
               fun (_s : int) -> _op (* @ *) (_k true _s) (_k false _s))
                (_x * _x)
@@ -3563,9 +3567,9 @@
                  | Node (_left, _x, _right) ->
                      (let _k =
                        fun (_y : bool) ->
-                        _explore
-                          ( (if _y then _left else _right),
-                            fun (_b : int) -> _k (_op _x _b) )
+                        if _y then
+                          _explore (_left, fun (_b : int) -> _k (_op _x _b))
+                        else _explore (_right, fun (_b : int) -> _k (_op _x _b))
                       in
                       fun (_s : int) -> _op (* @ *) (_k true _s) (_k false _s))
                        (_x * _x)
@@ -3612,6 +3616,6 @@
     | Cons (_x, _xs) -> Cons (_x, _op (* @ *) _xs _ys)
     end
   in
-  let _k = fun (_y : bool) -> Cons ((if _y then 10 else 20), Nil) in
+  let _k = fun (_y : bool) -> if _y then Cons (10, Nil) else Cons (20, Nil) in
   _op (* @ *) (_k true) (_k false)
 -------------------------------------------------------------------------------
