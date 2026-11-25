@@ -4645,6 +4645,139 @@
   let test_leaf_state_update_merged_handler_loop =
     _test_leaf_state_update_merged_handler_loop
   ======================================================================
+  codegen/tree_explore_nested.eff
+  ----------------------------------------------------------------------
+  (* primitive effect *)
+  type _ Effect.t += Print : string -> unit Effect.t
+  
+  (* primitive effect *)
+  type _ Effect.t += Read : unit -> string Effect.t
+  
+  (* primitive effect *)
+  type _ Effect.t += Raise : string -> empty Effect.t
+  
+  (* primitive effect *)
+  type _ Effect.t += RandomInt : int -> int Effect.t
+  
+  (* primitive effect *)
+  type _ Effect.t += RandomFloat : float -> float Effect.t
+  
+  (* primitive effect *)
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
+  
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
+  
+  type _ Effect.t += Choose : unit -> bool Effect.t
+  type _ Effect.t += Get : unit -> int Effect.t
+  type _ Effect.t += Set : int -> unit Effect.t
+  type tree = Leaf | Node of (tree * int * tree)
+  type intlist = Nil | Cons of (int * intlist)
+  
+  let _operator = fun (_x : int) (_y : int) -> abs (_x - (503 * _y) + 37) mod 1009
+  let operator = _operator
+  
+  let rec _op (* @ *) _x (_ys : intlist) =
+    begin match _x with
+    | Nil -> _ys
+    | Cons (_x, _xs) -> Cons (_x, _op (* @ *) _xs _ys)
+    end
+  
+  let _op (* @ *) = _op (* @ *)
+  
+  let rec _make _x =
+    begin match _x with
+    | 0 -> Leaf
+    | _n ->
+        let _t = _make (_n - 1) in
+        Node (_t, _n, _t)
+    end
+  
+  let make = _make
+  let _max = fun (_a : 'ty) (_b : 'ty) -> if _a > _b then _a else _b
+  let max = _max
+  
+  let rec _maxl _x (_x : intlist) =
+    begin match _x with Nil -> _x | Cons (_x, _xs) -> _maxl (_max _x _x) _xs
+    end
+  
+  let maxl = _maxl
+  
+  let _run =
+   fun (_n : int) ->
+    let _tree = _make _n in
+    let rec _loop _x =
+      if _x = 0 then fun (_s : int) -> _s
+      else
+        let _b = _maxl 0 in
+        let rec _explore _x (_k : int -> intlist computation) =
+          begin match _x with
+          | Leaf -> call (Get ()) (fun (_y : int) -> _k _y)
+          | Node (_l, _v, _r) ->
+              let _k =
+               fun (_y : bool) ->
+                if _y then
+                  call (Get ()) (fun (_y : int) ->
+                      call
+                        (Set (abs (_y - (503 * _v) + 37) mod 1009))
+                        (fun (_y : unit) ->
+                          _explore _l (fun (_b : int) ->
+                              _k (abs (_v - (503 * _b) + 37) mod 1009))))
+                else
+                  call (Get ()) (fun (_y : int) ->
+                      call
+                        (Set (abs (_y - (503 * _v) + 37) mod 1009))
+                        (fun (_y : unit) ->
+                          _explore _r (fun (_b : int) ->
+                              _k (abs (_v - (503 * _b) + 37) mod 1009))))
+              in
+              (_k true >>= fun _b -> value (_op (* @ *) _b)) >>= fun _b ->
+              _k false >>= fun _b -> value (_b _b)
+          end
+        in
+        (closed_handler
+           {
+             value_clause =
+               (fun (_b : intlist) ->
+                 let _b = _b _b in
+                 fun (_ : int) -> _loop (_x - 1) _b);
+             effect_clauses =
+               (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+                 match op with
+                 | Get (() : unit) ->
+                     let _k y = resume_copy k y in
+                     fun (_s : int) -> _k _s _s
+                 | Set (_s : int) ->
+                     let _k y = resume_copy k y in
+                     fun (_ : int) -> _k () _s
+                 | _ -> assert false);
+           }
+           (fun (_x : int -> int) -> _x)) (fun () ->
+            _explore _tree (fun (_y : int) -> value (Cons (_y, Nil))))
+    in
+    _loop 10 0
+  
+  let run = _run
+  let _x = _run 5
+  let x = _x
+  ======================================================================
   codegen/two_inputs.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
