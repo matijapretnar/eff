@@ -1,10 +1,12 @@
-# Old threads of development for consideration
+# Open work
 
-In October 2026, unfinished branches, stashes and a local `todo.txt` were
-deleted. Their code was small or did not compile, and its base was old, so it
-is easier to write it again than to rebase it. Only the ideas and the
-non-obvious decisions are kept here. Each section names its source, so that the
-age of the idea is visible.
+Each section names its source, so that the age of the idea is visible.
+
+Most sections come from October 2026, when unfinished branches, stashes and a
+local `todo.txt` were deleted. Their code was small or did not compile, and its
+base was old, so it is easier to write it again than to rebase it. Only the
+ideas and the non-obvious decisions are kept here. The last section lists the
+issues found in November 2026.
 
 ## Type inference
 
@@ -56,44 +58,6 @@ the old `UnresolvedConstraints.apply_substitution` removed that constraint from
 the graph and put it back onto a queue. Without queues, it must call
 `add_*_inequality` again for each changed constraint, and these calls can add
 further substitutions.
-
-### Dirt inequalities with the same row
-
-Source: stash on master (10 November 2025), made while fixing #89.
-
-In `dirt_omega_step`, solve `ω : O₁ ∪ X ≤ O₂ ∪ X`, where both sides have the
-same row `X`, directly when `O₁ ⊆ O₂`. This generalises the existing case
-`O₁ ≤ O₂`, where `X = Ø`. Without it, the general case `O₁ ∪ δ₁ ≤ O₂ ∪ δ₂` with
-`δ₁ = δ₂ = δ` refreshes `δ` to `δ'`, substitutes `δ ↦ δ'`, and adds the loop
-edge `δ' ≤ O₂ ∪ δ'` to the constraint graph, which `Constraints.remove_loops`
-later removes.
-
-The stash had a bug: it reported an error whenever `O₁ ⊄ O₂`, also when `X` is a
-parameter `δ`. Then the inequality is solvable by `δ ⊇ O₁ \ O₂`, so the new case
-must have the guard `O₁ ⊆ O₂`. Because of this, the case does not make
-`δ₁ ≠ δ₂` always true in the general case, and `todo.txt` asked about exactly
-that: "`Substitution.apply_sub_dirtcoer sub_d` can be removed if always
-`d1 != d2`".
-
-### Track parameter polarities together with unresolved constraints
-
-Source: branch `free-params-in-unresolved` (4 June 2024).
-
-Purpose: during constraint simplification, keep the polarities of parameters
-correct after each contraction, so that later contractions can depend on them.
-
-`ConstraintSimplifier` computes the polarities of free parameters again with
-`get_params` at each step. Instead, carry them through the simplification as a
-pair `(params, unresolved)`:
-
-- When an edge `p1 <= p2` is contracted (by adding the equality `p1 = p2`), also
-  combine the polarities of `p1` and `p2` in `params`. This needs an
-  `is_positive` function in `Type.FreeParams`.
-- Use the tracked polarities to contract bridges one at a time. A bridge is a
-  parameter that is not positive and has exactly one outgoing edge; for dirt
-  parameters, that edge must also have no additional effects. Contract only one
-  candidate per step, because contracting it can change the polarity of the
-  other candidates.
 
 ### Check exhaustiveness on typed patterns
 
@@ -167,26 +131,6 @@ it could also allow record patterns that list only some fields.
 
 ## Optimiser
 
-### Optimise handlers with `finally`
-
-Source: branch `optimize-handler-with-finally` (6 January 2022).
-
-Purpose: let the optimiser reduce handlers with a `finally` clause, as it does
-for plain handlers.
-
-`reduce_computation'` in `src/04-optimizer/optimizer.ml` reduces
-`handle c with h` only when `h` is a plain `Handler`. Add the case for
-`HandlerWithFinally`: reduce `handle c with (h finally f)` to
-
-```ocaml
-bind_computation state
-  (reduce_computation state (Term.handle (Term.handler handler_clauses, comp)))
-  finally_clause
-```
-
-Then move the code shared with the plain `Handler` case into a separate
-function.
-
 ### Handler values and nested handlers
 
 Source: stash on master (6 May 2025).
@@ -194,7 +138,8 @@ Source: stash on master (6 May 2025).
 - In `beta_reduce`, substitute handler values (`Term.Handler _`) even when the
   abstraction is not inlinable, as is already done for variables and constants.
   Handler reductions apply only when the handler is a literal `Handler`, so a
-  handler bound by `let` prevents them.
+  handler bound by `let` prevents them. Only a top-level function applied to a
+  handler is inlined now, by Inline-Top.
 - In `handle_computation`, add a case for a nested handler,
   `handle (handle c with h') with h`. The stash did not write the body.
 
@@ -202,8 +147,6 @@ Source: stash on master (6 May 2025).
 
 Source: `todo.txt`.
 
-- Remove the operation clauses of a handler for operations that are not in the
-  dirt of the handled computation.
 - When specialising handlers, do not add a clause that forwards the other
   operations. (The original note was "handler specialization
   (`_ -> assert false`)".)
@@ -211,9 +154,10 @@ Source: `todo.txt`.
   can be either pure or impure. For example, Eff's `map` is both `map` and the
   monadic `mapM`. With `n` dirt parameters, this gives `2ⁿ` specialisations,
   but perhaps only the negative dirt parameters determine them.
-- Disable the optimisations one by one to see whether any of them is redundant.
-  Probably none is, because most of them are now syntax-oriented. This was
-  done in 2021 on the code of that time; see "Configurable optimisations".
+- Disable the optimisations one by one to see whether any of them is redundant,
+  and measure each with `bench.py`. This was done in 2021 on the code of that
+  time (see "Configurable optimisations"), but not for the rules added since:
+  With-Let-Fun, curried calls, lifted continuations and static arguments.
 
 ### Simplify coercions built from reflexive coercions
 
@@ -241,18 +185,6 @@ If functions are specialised for pure and impure dirt parameters (see
 "Smaller optimiser ideas"), this cast and `original_ty` are no longer needed.
 Otherwise, the backend could look up the type scheme of the variable instead of
 storing its type in each occurrence.
-
-### Curried specialisations
-
-Source: branch `partial-optimizations` on jO-Osko's fork, commit `01b4eb3c`
-(10 August 2021).
-
-When the optimiser specialises a function for a handler whose value clause
-varies, the specialised function takes the argument and the continuation built
-from the value clause as a tuple, so its type is `(A × (B → C!Δ)) → C!Δ`. The
-commit changed it to take them one after the other, with the type
-`A → ((B → C!Δ) → C!Δ)`, where the second arrow is pure. It added
-`handle_specialized_abstraction` to build the body.
 
 ### Configurable optimisations
 
@@ -314,3 +246,88 @@ From `todo.txt`:
 
   is the same as `with h' handle c1`, where
   `h' = { h except ret x -> with h handle c2 }`.
+
+## Issues found in November 2026
+
+Source: compiling the examples after `tests/examples.t` started to run them
+(30 November 2026). Some issues have a fix in the working tree that is not yet
+committed; this is noted for each of them.
+
+### Global dirt parameter `'d` and joint effect declarations
+
+Two uncommitted language features, both made so that `amb`, `threads` and
+`more_threads` type-check again. Since `13ab6712`, a function type in a type
+definition or an effect declaration must declare its dirt, and these examples
+store impure functions (threads, continuations) in a queue.
+
+- `'d` in `A -> B ! 'd` is one dirt parameter for the whole program. It is
+  never generalised, substituted or emptied. Each dirt `D` satisfies
+  `D ≤ O ∪ 'd` through the coercion `IntoGlobal`, and `'d ≤ O` with a closed
+  `O` is an error. The constraint simplifier counts global parameters as fixed,
+  so it does not empty local parameters whose only lower bound is `'d`.
+- `effect A : … and B : …` declares effects that may name each other in
+  `! {…}`. It was the first attempt for the examples. With `'d`, it is
+  probably unnecessary; decide whether to keep it before committing.
+- Still to do: tests for `'d` (a valid one, an invalid one that puts `'d` into a
+  closed dirt, and a code-generation one), and a new promotion of
+  `tests/examples.t`, which still records the type errors of the three
+  examples.
+
+### Plain backend: computation coercion of an identity (fix in working tree)
+
+`is_refl_coercion` in `translateExEff2NoEff.ml` did not treat `NCoerComp c`
+with a reflexive `c` as reflexive. So `apply_instantiation_coercion` failed with
+"A dirt in an invariant type argument is instantiated to the empty dirt" for a
+type argument that contains an impure arrow, even when no dirt is instantiated
+to the empty dirt. `noEffOptimizer.ml` already treats `NCoerComp NCoerRefl` as
+the identity.
+
+### Desugarer: type aliases with parameters (fix in working tree)
+
+`desugar_type` expanded an alias, such as `type 'a thread_builder = 'a -> thread`,
+without substituting its arguments: `int thread_builder` became
+`'a -> thread` with the alias's own parameter. The interpreter did not notice,
+but the generated OCaml for `more_threads` did not type-check. This bug is old
+(it was there before the efficient-compilation branches).
+
+### Handlers backend: aliases named by keywords (fix in working tree)
+
+The top-level aliases from source names (`print_source_names` in
+`ocaml-handlers/syntax.ml`) include `let mod = _mod_70` when the standard
+library is loaded, which is not valid OCaml. `Symbol.source_name` now gives no
+source name to an OCaml keyword. The tests do not catch this, because they use
+`--no-stdlib`. The fix is not tested yet. The plain backend prints `mod` as
+`_op_n` and has its own list of protected names in `translateNoEff2Ocaml.ml`;
+the two lists could have one home.
+
+### Plain backend: `select` and `yield` do not compile
+
+The generated OCaml for `examples/select.eff` and `examples/yield.eff` does not
+type-check ("The value … has type …" and "This field value has type …"). The
+binary from before `13ab6712` fails on both in the same way, so this is older.
+Not investigated.
+
+### Plain backend: effects at the top level
+
+The plain backend evaluates a top-level term and discards the result. An
+operation such as `Print` that reaches the top level is not run, so a compiled
+example prints nothing. The handlers backend wraps top-level terms in
+`_ocaml_tophandler`. This makes it impossible to compare the output of the
+compiled examples with the interpreter. Decide whether the plain backend should
+also have a top-level handler.
+
+### Tests do not compile the examples
+
+`tests/examples.t` runs the examples only in the interpreter. The backend
+issues above appeared only when the examples were compiled with the standard
+library. A test that compiles each example with both backends and runs the
+result would catch them.
+
+### Earlier open items
+
+- The full benchmark run (`bench.py`, full profile) has not run to the end.
+- `parsing_dollars` is still about 5 times slower than the native baseline.
+- Moving `fun s` out of a `match` in the optimiser, so that state-passing
+  handlers specialise better.
+- The branch `eff-updates` of the effect-handlers-bench fork is not yet
+  proposed upstream.
