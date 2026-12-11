@@ -101,6 +101,8 @@ def main():
                 body.append(rf"\addplot[{style}, forget plot] coordinates {{{coords}}};")
         # A cross at the top edge for each size where a variant stopped
         for variant, ns in stopped[b].items():
+            if variant not in STYLES:
+                continue
             colour = STYLES[variant].split(",")[0]
             for n in ns:
                 body.append(

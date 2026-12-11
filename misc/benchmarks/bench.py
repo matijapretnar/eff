@@ -21,6 +21,16 @@ Variants:
   eff-plain-noopt     the same, with --no-opts
   eff-handlers        Eff compiled to OCaml 5 handlers
   eff-handlers-noopt  the same, with --no-opts
+  eff-plain-no-<name> eff-plain with --disable <name>, a rule of the
+                      optimiser or a group of rules that eff.exe --help
+                      lists; --ablation selects one such variant for each
+                      group
+
+With --rule-counts, the script instead compiles each benchmark with each Eff
+variant of --variants (by default eff-plain) and counts how many times each
+rule of the optimiser applies (eff --count-rules). It writes rule_counts.csv,
+with one row for each benchmark, variant and rule, and prints a table for each
+variant.
 """
 
 import argparse
@@ -79,6 +89,67 @@ EFF_VARIANTS = {
     "eff-handlers-noopt": ["--no-opts", "--compile-ocaml-handlers"],
 }
 
+ABLATION_PREFIX = "eff-plain-no-"
+
+
+def eff_flags(variant):
+    if variant.startswith(ABLATION_PREFIX):
+        name = variant[len(ABLATION_PREFIX) :]
+        return ["--disable", name, "--compile-plain-ocaml"]
+    return EFF_VARIANTS[variant]
+
+
+def optimisation_names(eff):
+    """The groups of optimisations that --disable takes, as eff --help lists
+    them, so that they have one home in Eff's Config."""
+    usage = subprocess.run([str(eff), "--help"], capture_output=True, text=True)
+    line = next(l for l in usage.stdout.splitlines() if "--disable" in l)
+    return [name.strip() for name in line.split("one of:")[1].split(",")]
+
+def rule_counts(benchmark, variant, args):
+    """How many times each rule applies when Eff compiles the benchmark, as a
+    dictionary from rule names to counts."""
+    flags = ["--no-stdlib", "--count-rules"] + eff_flags(variant)
+    gen = subprocess.run(
+        [str(args.eff)] + flags + ["main.eff"],
+        cwd=args.suite / "benchmarks" / "eff" / benchmark,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        text=True,
+        timeout=EFF_TIMEOUT,
+    )
+    if gen.returncode != 0:
+        raise RuntimeError(f"{benchmark} {variant}: eff: {gen.stderr.strip()}")
+    counts = {}
+    for line in gen.stderr.splitlines():
+        rule, _, count = line.partition("\t")
+        if count.isdigit():
+            counts[rule] = int(count)
+    return counts
+
+
+def write_rule_counts(benchmarks, variants, args):
+    counts = {(b, v): rule_counts(b, v, args) for b in benchmarks for v in variants}
+    args.out.mkdir(parents=True, exist_ok=True)
+    with open(args.out / "rule_counts.csv", "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["benchmark", "variant", "rule", "count"])
+        for (b, v), c in counts.items():
+            for rule, n in sorted(c.items()):
+                w.writerow([b, v, rule, n])
+    short = {b: b[:8] for b in benchmarks}
+    for v in variants:
+        rules = sorted({r for (b, v2), c in counts.items() if v2 == v for r in c})
+        print(f"\n{v}")
+        print(f"{'rule':30}" + "".join(f"{short[b]:>9}" for b in benchmarks))
+        for r in rules:
+            print(
+                f"{r:30}"
+                + "".join(f"{counts[b, v].get(r, 0):>9}" for b in benchmarks)
+            )
+    log(f"wrote {args.out / 'rule_counts.csv'}")
+
+
 def log(msg):
     print(msg, file=sys.stderr, flush=True)
 
@@ -131,7 +202,7 @@ def build(benchmark, variant, args, build_dir):
         eff_dir = suite / "eff" / benchmark
         shutil.copy(eff_dir / "main.eff", d / "main.eff")
         shutil.copy(eff_dir / "wrapper.ml", d / "wrapper.ml")
-        flags = ["--no-stdlib"] + EFF_VARIANTS[variant]
+        flags = ["--no-stdlib"] + eff_flags(variant)
         with open(d / "generated.ml", "w") as out:
             try:
                 gen = subprocess.run(
@@ -207,6 +278,16 @@ def main():
     p.add_argument("--out", type=Path, default=HERE / "_results")
     p.add_argument("--only", help="comma-separated benchmarks")
     p.add_argument("--variants", help="comma-separated variants")
+    p.add_argument(
+        "--ablation",
+        action="store_true",
+        help="compare eff-plain with each group of optimisations disabled",
+    )
+    p.add_argument(
+        "--rule-counts",
+        action="store_true",
+        help="count how often each optimiser rule applies, without measuring",
+    )
     p.add_argument("--profile", choices=PROFILES, default="quick")
     p.add_argument("--timeout", type=float, help="seconds per check run")
     p.add_argument("--warmup", type=int, help="hyperfine warm-up runs")
@@ -225,16 +306,24 @@ def main():
     args.suite = args.suite.resolve()
 
     benchmarks = args.only.split(",") if args.only else list(SIZES)
+    if args.rule_counts:
+        variants = args.variants.split(",") if args.variants else ["eff-plain"]
+        write_rule_counts(benchmarks, variants, args)
+        return
     build_dir = args.out / "build"
     json_dir = args.out / "json"
     json_dir.mkdir(parents=True, exist_ok=True)
     rows = []
 
+    ablation = [ABLATION_PREFIX + name for name in optimisation_names(args.eff)]
+
     def variants_of(benchmark):
+        if args.ablation:
+            return [BASELINE, "eff-plain"] + ablation
         variants = native_variants(benchmark) + ["ocaml5"] + list(EFF_VARIANTS)
         if args.variants:
             wanted = args.variants.split(",")
-            variants = [v for v in variants if v in wanted or v == BASELINE]
+            variants = [v for v in variants + ablation if v in wanted or v == BASELINE]
         return variants
 
     def build_and_start(job):
