@@ -21,6 +21,9 @@ Variants:
   eff-plain-noopt     the same, with --no-opts
   eff-handlers        Eff compiled to OCaml 5 handlers
   eff-handlers-noopt  the same, with --no-opts
+  eff-plain-no-<name> eff-plain with --disable <name>, a group of
+                      optimisations that eff.exe --help lists; --ablation
+                      selects one such variant for each group
 """
 
 import argparse
@@ -79,6 +82,23 @@ EFF_VARIANTS = {
     "eff-handlers-noopt": ["--no-opts", "--compile-ocaml-handlers"],
 }
 
+ABLATION_PREFIX = "eff-plain-no-"
+
+
+def eff_flags(variant):
+    if variant.startswith(ABLATION_PREFIX):
+        name = variant[len(ABLATION_PREFIX) :]
+        return ["--disable", name, "--compile-plain-ocaml"]
+    return EFF_VARIANTS[variant]
+
+
+def optimisation_names(eff):
+    """The groups of optimisations that --disable takes, as eff --help lists
+    them, so that they have one home in Eff's Config."""
+    usage = subprocess.run([str(eff), "--help"], capture_output=True, text=True)
+    line = next(l for l in usage.stdout.splitlines() if "--disable" in l)
+    return [name.strip() for name in line.split("one of:")[1].split(",")]
+
 def log(msg):
     print(msg, file=sys.stderr, flush=True)
 
@@ -131,7 +151,7 @@ def build(benchmark, variant, args, build_dir):
         eff_dir = suite / "eff" / benchmark
         shutil.copy(eff_dir / "main.eff", d / "main.eff")
         shutil.copy(eff_dir / "wrapper.ml", d / "wrapper.ml")
-        flags = ["--no-stdlib"] + EFF_VARIANTS[variant]
+        flags = ["--no-stdlib"] + eff_flags(variant)
         with open(d / "generated.ml", "w") as out:
             try:
                 gen = subprocess.run(
@@ -207,6 +227,11 @@ def main():
     p.add_argument("--out", type=Path, default=HERE / "_results")
     p.add_argument("--only", help="comma-separated benchmarks")
     p.add_argument("--variants", help="comma-separated variants")
+    p.add_argument(
+        "--ablation",
+        action="store_true",
+        help="compare eff-plain with each group of optimisations disabled",
+    )
     p.add_argument("--profile", choices=PROFILES, default="quick")
     p.add_argument("--timeout", type=float, help="seconds per check run")
     p.add_argument("--warmup", type=int, help="hyperfine warm-up runs")
@@ -230,11 +255,15 @@ def main():
     json_dir.mkdir(parents=True, exist_ok=True)
     rows = []
 
+    ablation = [ABLATION_PREFIX + name for name in optimisation_names(args.eff)]
+
     def variants_of(benchmark):
+        if args.ablation:
+            return [BASELINE, "eff-plain"] + ablation
         variants = native_variants(benchmark) + ["ocaml5"] + list(EFF_VARIANTS)
         if args.variants:
             wanted = args.variants.split(",")
-            variants = [v for v in variants if v in wanted or v == BASELINE]
+            variants = [v for v in variants + ablation if v in wanted or v == BASELINE]
         return variants
 
     def build_and_start(job):
