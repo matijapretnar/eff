@@ -28,6 +28,10 @@ STYLES = {
     "eff-handlers": "red, mark=*, mark size=1.2pt, thick",
     "eff-handlers-noopt": "red, dashed, mark=o, mark size=1.2pt",
 }
+# Other variants, such as eff-plain-no-<name>, take these colours and marks
+# in the order in which they first occur in the summary.
+EXTRA_COLOURS = ["teal", "orange", "violet", "brown", "olive", "cyan", "magenta"]
+EXTRA_MARKS = ["x", "+", "star", "pentagon*"]
 STOPPED = ("timeout", "skipped", "failed", "wrong")
 
 
@@ -46,6 +50,7 @@ def short(n):
 
 def read(summary):
     """Ratios and stopped sizes, by benchmark and variant"""
+    variants = dict(STYLES)
     ratios = defaultdict(lambda: defaultdict(list))
     stopped = defaultdict(lambda: defaultdict(list))
     sizes = defaultdict(set)
@@ -54,11 +59,16 @@ def read(summary):
             continue
         b, v, n = row["benchmark"], row["variant"], int(row["size"])
         sizes[b].add(n)
+        if v not in variants:
+            i = len(variants) - len(STYLES)
+            colour = EXTRA_COLOURS[i % len(EXTRA_COLOURS)]
+            mark = EXTRA_MARKS[i // len(EXTRA_COLOURS) % len(EXTRA_MARKS)]
+            variants[v] = f"{colour}, mark={mark}, mark size=1.5pt, thick"
         if row["status"] in ("ok", "checked"):
             ratios[b][v].append((n, float(row["ratio"])))
         elif row["status"] in STOPPED:
             stopped[b][v].append(n)
-    return ratios, stopped, sizes
+    return variants, ratios, stopped, sizes
 
 
 def main():
@@ -67,7 +77,7 @@ def main():
     p.add_argument("--columns", type=int, default=3)
     args = p.parse_args()
 
-    ratios, stopped, sizes = read(args.summary)
+    styles, ratios, stopped, sizes = read(args.summary)
     benchmarks = sorted(sizes)
     rows = (len(benchmarks) + args.columns - 1) // args.columns
 
@@ -91,17 +101,17 @@ def main():
         if i == 0:
             # The legend comes from these images, so that a variant without
             # data does not shift the entries.
-            for variant, style in STYLES.items():
+            for variant, style in styles.items():
                 body.append(rf"\addlegendimage{{{style}}}")
                 body.append(rf"\addlegendentry{{{tex_name(variant)}}}")
-        for variant, style in STYLES.items():
+        for variant, style in styles.items():
             points = sorted(ratios[b].get(variant, []))
             if points:
                 coords = " ".join(f"({n},{r})" for n, r in points)
                 body.append(rf"\addplot[{style}, forget plot] coordinates {{{coords}}};")
         # A cross at the top edge for each size where a variant stopped
         for variant, ns in stopped[b].items():
-            colour = STYLES[variant].split(",")[0]
+            colour = styles[variant].split(",")[0]
             for n in ns:
                 body.append(
                     rf"\node[{colour}, inner sep=0pt, anchor=south] "
