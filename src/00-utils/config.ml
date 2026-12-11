@@ -17,28 +17,51 @@ let enable_optimization = ref true
 let profiling = ref false
 let simplify_coercions = ref true
 let optimization_fuel = ref 5
+let purity_aware_translation = ref true
 
-type 'a optimizator_base_config = {
-  specialize_functions : 'a;
-  eliminate_coercions : 'a;
-  push_coercions : 'a;
-  handler_reductions : 'a;
-  purity_aware_translation : 'a;
-}
+type optimisation =
+  | Coercions
+  | Sequencing
+  | Reduction
+  | Handler_inlining
+  | Handler_rules
+  | Fixed_specialisation
+  | Varying_specialisation
+  | Shared_varying
+  | Mutual_recursion
+  | With_let_fun
+  | Lifted_continuations
+  | Static_arguments
 
-type optimizator_config = bool optimizator_base_config
+let specialisation =
+  [
+    Fixed_specialisation;
+    Varying_specialisation;
+    Shared_varying;
+    Mutual_recursion;
+    With_let_fun;
+    Lifted_continuations;
+    Static_arguments;
+  ]
 
-let optimizator_config =
-  ref
-    {
-      (* ok *)
-      specialize_functions = true;
-      (* plays badly with lambda_lift *)
-      eliminate_coercions = true;
-      (* ok *)
-      push_coercions = true;
-      (* ok *)
-      handler_reductions = true;
-      (* not ok *)
-      purity_aware_translation = true;
-    }
+let optimisation_names =
+  [
+    ("coercions", [ Coercions ]);
+    ("sequencing", [ Sequencing ]);
+    ("reduction", [ Reduction ]);
+    ("handler-inlining", [ Handler_inlining ]);
+    ("handler-rules", [ Handler_rules ]);
+    ("fixed", [ Fixed_specialisation ]);
+    ("varying", [ Varying_specialisation ]);
+    ("shared-varying", [ Shared_varying ]);
+    ("mutual-recursion", [ Mutual_recursion ]);
+    ("with-let-fun", [ With_let_fun ]);
+    ("lifting", [ Lifted_continuations ]);
+    ("static-arguments", [ Static_arguments ]);
+    ("specialisation", specialisation);
+  ]
+
+let disabled_optimisations = ref []
+
+let enabled optimisation =
+  !enable_optimization && not (List.mem optimisation !disabled_optimisations)

@@ -42,15 +42,39 @@ val profiling : bool ref
 (** Should profiling be enabled? *)
 
 val optimization_fuel : int ref
+val purity_aware_translation : bool ref
 
-type 'a optimizator_base_config = {
-  specialize_functions : 'a;
-  eliminate_coercions : 'a;
-  push_coercions : 'a;
-  handler_reductions : 'a;
-  purity_aware_translation : 'a;
-}
+(** The optimiser's rules, in groups that can be disabled one by one, such as
+    for an ablation. Each group of rules without handlers is one constructor;
+    the specialisation rules each have their own. *)
+type optimisation =
+  | Coercions  (** Elim-Co-* , Push-Co-* and Handler-Subsume *)
+  | Sequencing  (** Do-*, also into [let] and [match] *)
+  | Reduction
+      (** Let-Val, applications of [fun], [match] of a known value, Eta,
+          [let rec] that is not recursive or not used, and Inline-Top of
+          variables and constants *)
+  | Handler_inlining
+      (** Inline-Top for top-level handlers, handled calls of top-level
+          functions, and functions applied to handlers *)
+  | Handler_rules  (** With-Cast, With-Fwd, With-Ret, With-Op, With-Do, ... *)
+  | Fixed_specialisation  (** With-Rec-Fun in [Fixed] mode *)
+  | Varying_specialisation  (** With-Rec-Fun in [Varying] mode *)
+  | Shared_varying
+      (** A [Varying] specialisation of a top-level function shared instead of a
+          local [Fixed] one *)
+  | Mutual_recursion  (** With-Rec-Fun for members of a recursive group *)
+  | With_let_fun
+  | Lifted_continuations
+  | Static_arguments
 
-type optimizator_config = bool optimizator_base_config
+val specialisation : optimisation list
+(** The specialisation rules *)
 
-val optimizator_config : optimizator_config ref
+val optimisation_names : (string * optimisation list) list
+(** The names under which [--disable] takes optimisations *)
+
+val disabled_optimisations : optimisation list ref
+
+val enabled : optimisation -> bool
+(** Whether the optimiser may use the rules of the given group *)
