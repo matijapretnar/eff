@@ -9,17 +9,11 @@ module Backend : Language.Backend.S = struct
 
   let translate_exeff_config =
     TranslateExEff2NoEff.initial_state
-      {
-        purity_aware_translation =
-          !Config.optimizator_config.purity_aware_translation;
-      }
+      { purity_aware_translation = !Config.purity_aware_translation }
 
   let translate_noeff_config =
     TranslateNoEff2Ocaml.initial_state
-      {
-        purity_aware_translation =
-          !Config.optimizator_config.purity_aware_translation;
-      }
+      { purity_aware_translation = !Config.purity_aware_translation }
 
   type state = {
     prog : SyntaxNoEff.cmd list;
@@ -34,11 +28,7 @@ module Backend : Language.Backend.S = struct
       prog = [];
       no_eff_optimizer_state =
         NoEffOptimizer.initial_state
-          {
-            eliminate_coercions = !Config.optimizator_config.eliminate_coercions;
-            purity_aware_translation =
-              !Config.optimizator_config.purity_aware_translation;
-          };
+          { purity_aware_translation = !Config.purity_aware_translation };
       primitive_values = Assoc.empty;
       primitive_effects = [];
     }
