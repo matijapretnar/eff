@@ -1,14 +1,6 @@
 open Utils
 open Language
 
-type optimization_config = {
-  specialize_functions : bool;
-  eliminate_coercions : bool;
-  push_coercions : bool;
-  handler_reductions : bool;
-  purity_aware_translation : bool;
-}
-
 (* A top-level definition, as the paper's Inline-Top sees it. A [let rec] with
    one definition is the paper's [let f = rec f x. M]. Each member of a group
    of several is recorded on its own: the other members are top-level names
@@ -64,7 +56,6 @@ type group_build = {
 
 type state = {
   fuel : int;
-  config : optimization_config;
   rec_functions : (Term.variable, Term.abstraction) Assoc.t;
       (** The local recursive functions in scope, for With-Rec-Fun. Only groups
           with one definition: [let rec f x = M in N] is the paper's
@@ -102,10 +93,9 @@ type state = {
   building_group : group_build option;
 }
 
-let initial_state config =
+let initial_state () =
   {
     fuel = !Config.optimization_fuel;
-    config;
     rec_functions = Assoc.empty;
     handled_locals = Assoc.empty;
     specialising = [];
@@ -419,10 +409,12 @@ let extract mode hnd f g' ~left =
                (List.map (fun (w : Term.expression) -> w.ty) ws))
         in
         match mode with
-        | Fixed when Term.same_return_clause h' hnd && fits Fixed ->
+        | Fixed
+          when Term.same_return_clause h' hnd
+               && fits Fixed && Config.fires Extract ->
             specialised_call Fixed g' ws g'
         | Varying ->
-            if fits Varying then
+            if fits Varying && Config.fires Extract then
               specialised_call Varying g' ws
                 (Term.lambda (extract_abs h'.term.value_clause))
             else comp
@@ -487,6 +479,16 @@ let may_specialise state f (hnd : Term.handler_clauses) =
     (List.mem
        (origin state f, hnd.term.effect_clauses.fingerprint)
        state.specialising)
+
+(* Whether With-Rec-Fun may specialise [f]: in some mode, and, if [f] is a
+   member of a recursive group of several, only with mutual recursion *)
+let with_rec_fun_enabled state f =
+  (Config.allows With_rec_fun_fixed || Config.allows With_rec_fun_varying)
+  && (Config.allows Mutual_recursion_join
+     ||
+     match Term.Variable.Map.find_opt f !(state.groups) with
+     | Some members -> Term.Variable.Set.cardinal members <= 1
+     | None -> true)
 
 let specialising_under state f (hnd : Term.handler_clauses) =
   {
@@ -671,13 +673,11 @@ and optimize_rec_definitions state defs =
 
 and cast_expression state expr coer =
   match (expr.term, coer.term) with
-  | _, _
-    when TyCoercion.is_trivial_ty_coercion coer
-         && state.config.eliminate_coercions ->
-      (* Elim-Co-Val *)
+  | _, _ when TyCoercion.is_trivial_ty_coercion coer && Config.fires Elim_co_val
+    ->
       expr
   | Term.Tuple exprs, TyCoercion.TupleCoercion coers
-    when state.config.push_coercions && List.length exprs = List.length coers ->
+    when List.length exprs = List.length coers && Config.fires Push_co_pair ->
       (* Push-Co-Pair, for tuples of any length. Push-Co-Inl and Push-Co-Inr
          have no counterpart yet: Eff's variants belong to named types, and the
          coercion on a constructor's argument needs the type definition. *)
@@ -685,9 +685,9 @@ and cast_expression state expr coer =
   | ( (Term.Handler _ | Term.HandlerWithFinally _),
       TyCoercion.HandlerCoercion
         (({ term = tcoer, dcoer; _ } as dtcoer1), dtcoer2) )
-    when state.config.push_coercions
-         && Dirt.is_closed (fst dcoer.ty)
-         && not (TyCoercion.is_trivial_dirty_coercion dtcoer1) ->
+    when Dirt.is_closed (fst dcoer.ty)
+         && (not (TyCoercion.is_trivial_dirty_coercion dtcoer1))
+         && Config.fires Handler_subsume ->
       (* Handler-Subsume. The input part of the coercion moves into the
          handler: the type coercion into the return clause, and the dirt
          coercion narrows the input dirt, which drops the clauses for the
@@ -725,24 +725,20 @@ and cast_expression state expr coer =
 and cast_computation state comp coer =
   match (comp.term, coer.term) with
   | _, _
-    when TyCoercion.is_trivial_dirty_coercion coer
-         && state.config.eliminate_coercions ->
-      (* Elim-Co-Comp *)
+    when TyCoercion.is_trivial_dirty_coercion coer && Config.fires Elim_co_comp
+    ->
       comp
-  | Term.Bind (comp, abs), (_, dcoer) when state.config.push_coercions ->
-      (* Push-Co-Do *)
+  | Term.Bind (comp, abs), (_, dcoer) when Config.fires Push_co_do ->
       let ty1, _ = comp.ty in
       let coer1 = TyCoercion.bangCoercion (TyCoercion.reflTy ty1, dcoer) in
       bind_computation state
         (cast_computation state comp coer1)
         (cast_abstraction state abs coer)
-  | Term.Call (eff, expr, abs), _ when state.config.push_coercions ->
-      (* Push-Co-Op *)
+  | Term.Call (eff, expr, abs), _ when Config.fires Push_co_op ->
       Term.call (eff, expr, cast_abstraction state abs coer)
-  | Term.LetRec (defs, comp), _ when state.config.push_coercions ->
-      (* Push-Co-Rec-Fun *)
+  | Term.LetRec (defs, comp), _ when Config.fires Push_co_rec_fun ->
       Term.letRec (defs, cast_computation state comp coer)
-  | Term.Match (expr, cases), _ when state.config.push_coercions ->
+  | Term.Match (expr, cases), _ when Config.fires Push_co_match ->
       (* Push-Co-Match, which the paper does not have *)
       let _, drty = coer.ty in
       Term.match_
@@ -755,24 +751,26 @@ and cast_abstraction state { term = pat, comp; _ } coer =
 
 and bind_computation state comp bind =
   match comp.term with
-  | Term.Bind (comp, abs) ->
+  | Term.Bind (comp, abs) when Config.fires Do_do ->
       bind_computation state comp (bind_abstraction state abs bind)
-  | Term.Call (eff, expr, abs) ->
+  | Term.Call (eff, expr, abs) when Config.fires Do_op ->
       Term.call (eff, expr, bind_abstraction state abs bind)
   | Term.LetRec (defs, comp)
     when List.for_all
            (fun (f, _) -> Term.does_not_occur f (Term.free_vars_abs bind))
-           (Assoc.to_list defs) ->
-      (* Do-Rec-Fun *)
+           (Assoc.to_list defs)
+         && Config.fires Do_rec_fun ->
       Term.letRec (defs, bind_computation state comp bind)
   | Term.LetVal (expr, ({ term = pat, _; _ } as abs))
     when Term.Variable.Map.for_all
            (fun x _ -> Term.does_not_occur x (Term.free_vars_abs bind))
-           (Term.pattern_vars pat) ->
+           (Term.pattern_vars pat)
+         && Config.fires Do_let_val ->
       (* A sequence into a let, which copies nothing *)
       Term.letVal (expr, bind_abstraction state abs bind)
   | Term.Match (expr, cases)
-    when List.length cases <= 1 || is_application_abs bind ->
+    when (List.length cases <= 1 || is_application_abs bind)
+         && Config.fires Do_match ->
       (* A sequence into a match. It copies the continuation into each
          branch, so only if there is at most one, or if the continuation is
          the small [fun b -> b v], where the branches often give the
@@ -783,8 +781,8 @@ and bind_computation state comp bind =
         drty
   | _ -> (
       match extract_cast_value comp with
-      | Some expr -> beta_reduce state bind expr
-      | None -> Term.bind (comp, bind))
+      | Some expr when Config.fires Do_ret -> beta_reduce state bind expr
+      | _ -> Term.bind (comp, bind))
 
 and bind_abstraction state { term = pat, comp; _ } bind =
   Term.abstraction (pat, bind_computation state comp bind)
@@ -808,18 +806,23 @@ and handle_call state hnd comp =
     if List.length vs > 1 then Some (Term.handle (Term.handler hnd, comp))
     else None
   in
+  (* A specialisation, or the handled call if no enabled mode fits *)
+  let or_kept = function
+    | Some comp' -> Some comp'
+    | None -> Some (Term.handle (Term.handler hnd, comp))
+  in
   match curried_call comp with
   | Some ({ term = Term.Var { variable = x; instantiation; _ }; _ }, vs) -> (
       match building_specialisation state hnd x instantiation vs with
-      | Some (mode, name_var) ->
+      | Some (mode, name_var) when Config.fires Extract ->
           Some
             (specialised_call mode name_var vs
                (Term.lambda hnd.term.value_clause))
-      | None -> (
+      | _ -> (
           match (top_definition state x, vs) with
           | Some (TopValue _), [ v ]
             when state.fuel > 0 && may_specialise state x hnd
-                 && state.config.handler_reductions -> (
+                 && Config.fires Inline_top_handled_call -> (
               (* Inline-Top, so that With-Fun or With-Rec-Fun applies. The
                  guard is that of With-Rec-Fun, also for a non-recursive [x],
                  so that it stops a cycle through top-level definitions, such
@@ -833,26 +836,30 @@ and handle_call state hnd comp =
               | None -> assert false)
           | Some (TopRec abs), _
             when state.fuel > 0 && may_specialise state x hnd
-                 && state.config.specialize_functions && handles_operations hnd
+                 && with_rec_fun_enabled state x
+                 && handles_operations hnd
                  && Type.equal_dirty comp.ty (fst hnd.ty)
                  && arity abs = List.length vs -> (
               match join_group state hnd x instantiation abs vs with
-              | `Joined -> Some (handle_computation state hnd comp)
+              | `Joined ->
+                  Config.count Mutual_recursion_join;
+                  Some (handle_computation state hnd comp)
               | `Abandoned -> Some (Term.handle (Term.handler hnd, comp))
               | `Other ->
-                  Some
-                    (with_rec_fun
-                       (specialising_under state x hnd)
-                       hnd x
-                       (Term.apply_sub_abs instantiation abs)
-                       vs ~top:(Some instantiation)))
+                  with_rec_fun
+                    (specialising_under state x hnd)
+                    hnd x
+                    (Term.apply_sub_abs instantiation abs)
+                    vs ~top:(Some instantiation)
+                  |> or_kept)
           | Some (TopRec abs), _ when arity abs = List.length vs -> kept vs
           | None, [ v ]
-            when match Assoc.lookup x state.handled_locals with
-                 | Some (_, h, _) ->
-                     Term.same_operation_clauses h hnd
-                     && Type.equal_dirty comp.ty (fst hnd.ty)
-                 | None -> false -> (
+            when (match Assoc.lookup x state.handled_locals with
+                   | Some (_, h, _) ->
+                       Term.same_operation_clauses h hnd
+                       && Type.equal_dirty comp.ty (fst hnd.ty)
+                   | None -> false)
+                 && Config.fires With_let_fun_call -> (
               (* With-Let-Fun; see [handle_let] *)
               match Assoc.lookup x state.handled_locals with
               | Some (k_h, _, used) ->
@@ -864,16 +871,16 @@ and handle_call state hnd comp =
           | None, _ -> (
               match Assoc.lookup x state.rec_functions with
               | Some abs
-                when state.config.specialize_functions && handles_operations hnd
-                     && may_specialise state x hnd
+                when with_rec_fun_enabled state x
+                     && handles_operations hnd && may_specialise state x hnd
                      && Type.equal_dirty comp.ty (fst hnd.ty)
                      && arity abs = List.length vs ->
-                  Some
-                    (with_rec_fun
-                       (specialising_under state x hnd)
-                       hnd x
-                       (Term.apply_sub_abs instantiation abs)
-                       vs ~top:None)
+                  with_rec_fun
+                    (specialising_under state x hnd)
+                    hnd x
+                    (Term.apply_sub_abs instantiation abs)
+                    vs ~top:None
+                  |> or_kept
               | Some abs when arity abs = List.length vs -> kept vs
               | _ -> None)
           | _ -> None))
@@ -881,10 +888,8 @@ and handle_call state hnd comp =
 
 and handle_other state hnd comp =
   match comp.term with
-  | _ when not state.config.handler_reductions ->
-      Term.handle (Term.handler hnd, comp)
   | CastComp (comp', { term = tcoer, dcoer; _ })
-    when Dirt.is_closed (fst dcoer.ty) -> (
+    when Dirt.is_closed (fst dcoer.ty) && Config.fires With_cast -> (
       (* With-Cast. The type coercion moves into the return clause, and the
          dirt coercion narrows the handler, which drops the clauses for the
          operations that [comp'] does not call. It comes before With-Fwd, so
@@ -904,7 +909,9 @@ and handle_other state hnd comp =
       match Term.handler_with_smaller_input_dirt hnd' dcoer with
       | Some hnd'' -> handle_computation state hnd'' comp'
       | None -> assert false)
-  | _ when Assoc.is_empty hnd.term.Term.effect_clauses.effect_part ->
+  | _
+    when Assoc.is_empty hnd.term.Term.effect_clauses.effect_part
+         && Config.fires With_fwd ->
       (* With-Fwd: a handler with no operation clauses only forwards, so it
          becomes a sequence with its return clause. *)
       let ty, drt_in = comp.ty and _, (_, drt_out) = hnd.ty in
@@ -915,8 +922,7 @@ and handle_other state hnd comp =
       bind_computation state
         (cast_computation state comp coer)
         hnd.term.Term.value_clause
-  | Term.Value expr ->
-      (* With-Ret *)
+  | Term.Value expr when Config.fires With_ret ->
       beta_reduce state hnd.term.Term.value_clause expr
   (* With-Match-Pair and With-Match-Sum, With-Let-Val, and the push into a
      [let rec]. The branches are results of handler rules, which are already
@@ -924,28 +930,29 @@ and handle_other state hnd comp =
      Let-Val apply, or leave a recursive function unused. A full pass would
      rewrite the handled calls left in the branches again, with this state,
      where the guards of the rules that left them no longer hold. *)
-  | Term.Match (expr, cases) ->
+  | Term.Match (expr, cases) when Config.fires With_match ->
       let _, drty_out = hnd.ty in
       Term.match_ (expr, List.map (handle_abstraction state hnd) cases) drty_out
       |> reduce_computation state
-  | LetVal (expr, abs) ->
+  | LetVal (expr, abs) when Config.fires With_let_val ->
       handle_let state hnd expr abs |> reduce_computation state
-  | LetRec (defs, comp) ->
+  | LetRec (defs, comp) when Config.fires With_let_rec ->
       Term.letRec
         (defs, handle_computation (add_rec_definitions state defs) hnd comp)
       |> reduce_computation state
   | Call (eff, expr, abs) -> (
-      let handled_abs = handle_abstraction state hnd abs in
       match Assoc.lookup eff hnd.term.Term.effect_clauses.effect_part with
-      | Some { term = p1, p2, comp; _ } ->
+      | Some { term = p1, p2, comp; _ } when Config.fires With_op ->
           let comp' =
             beta_reduce state
               (Term.abstraction (p2, comp))
-              (Term.lambda handled_abs)
+              (Term.lambda (handle_abstraction state hnd abs))
           in
           beta_reduce state (Term.abstraction (p1, comp')) expr
-      | None -> Term.call (eff, expr, handled_abs))
-  | Bind (comp, abs) ->
+      | None when Config.fires With_op_fwd ->
+          Term.call (eff, expr, handle_abstraction state hnd abs)
+      | _ -> Term.handle (Term.handler hnd, comp))
+  | Bind (comp, abs) when Config.fires With_do ->
       let hnd' =
         Term.handler_with_new_value_clause hnd
           (handle_abstraction state hnd abs)
@@ -969,8 +976,9 @@ and handle_let state hnd expr abs =
   let pat, _ = abs.term in
   match (pat.term, expr.term) with
   | Term.PVar k, Term.Lambda a
-    when state.config.specialize_functions && handles_operations hnd
-         && Type.equal_dirty (snd a.ty) (fst hnd.ty) ->
+    when handles_operations hnd
+         && Type.equal_dirty (snd a.ty) (fst hnd.ty)
+         && Config.allows With_let_fun ->
       let k_h_var =
         Term.mono_var (Term.Variable.refresh k)
           (specialisation_ty Varying hnd.ty [ fst a.ty ])
@@ -990,7 +998,8 @@ and handle_let state hnd expr abs =
       in
       let { term = _, body'; _ } = handle_abstraction state' hnd abs in
       if not !used then Term.letVal (expr, Term.abstraction (pat, body'))
-      else
+      else (
+        Config.count With_let_fun;
         let (ty_in, _), drty_out = hnd.ty in
         let { term = y_pat, m; _ } = Term.refresh_abstraction Assoc.empty a in
         let r_pat, r_var =
@@ -1011,7 +1020,7 @@ and handle_let state hnd expr abs =
               ( pat,
                 Term.letVal
                   ( Term.lambda k_h_def,
-                    Term.abstraction (Term.pVar k_h k_h_var.ty, body') ) ) )
+                    Term.abstraction (Term.pVar k_h k_h_var.ty, body') ) ) ))
   | _ -> Term.letVal (expr, handle_abstraction state hnd abs)
 
 (* A handled call [with hnd handle x v] of a member [x] of the group whose
@@ -1279,7 +1288,13 @@ and with_rec_fun state hnd f abs vs ~top =
           `Shared root_var)
         else `Local (members, root_var)
   in
-  let finish mode = function
+  let finish mode result =
+    Config.count
+      (match (mode, result) with
+      | Fixed, _ -> With_rec_fun_fixed
+      | Varying, `Shared _ -> With_rec_fun_varying_shared
+      | Varying, _ -> With_rec_fun_varying);
+    match result with
     | `Shared g_var -> call mode g_var
     | `Local (members, root_var) ->
         (* Still with [f] in [specialising]: calls of [f] that [extract] has
@@ -1311,12 +1326,23 @@ and with_rec_fun state hnd f abs vs ~top =
          Type.Params.empty
     && not (top_only (Term.free_vars_abs hnd.term.value_clause))
   in
+  let fixed = Config.allows With_rec_fun_fixed
+  and varying = Config.allows With_rec_fun_varying in
   match top with
-  | Some _ when share_varying -> finish Varying (specialise Varying)
+  | Some _
+    when varying && Config.allows With_rec_fun_varying_shared && share_varying
+    ->
+      Some (finish Varying (specialise Varying))
+  | _ when not fixed -> Some (finish Varying (specialise Varying))
   | _ -> (
       match specialise Fixed with
-      | `Fails -> finish Varying (specialise Varying)
-      | result -> finish Fixed result)
+      | `Fails when varying ->
+          Config.count With_rec_fun_fixed_fails;
+          Some (finish Varying (specialise Varying))
+      | `Fails ->
+          Config.count With_rec_fun_fixed_fails;
+          None
+      | result -> Some (finish Fixed result))
 
 and beta_reduce state ({ term = _, comp; _ } as abs) expr =
   (* Print.debug "Beta reduce: %t; %t"
@@ -1327,10 +1353,10 @@ and beta_reduce state ({ term = _, comp; _ } as abs) expr =
   (* Inline constants and variables anyway *)
   | NotInlinable, (Term.Var _ | Term.Const _) -> (
       match Term.beta_reduce abs expr with
-      | Some comp -> optimize_computation state comp
-      | None -> Term.letVal (expr, abs))
-  | NotPresent, _ -> comp
-  | NotInlinable, _ -> Term.letVal (expr, abs)
+      | Some comp when Config.fires Let_val -> optimize_computation state comp
+      | _ -> Term.letVal (expr, abs))
+  | NotPresent, _ when Config.fires Let_val_unused -> comp
+  | _ -> Term.letVal (expr, abs)
 
 and reduce_expression state expr = reduce_if_fuel reduce_expression' state expr
 
@@ -1341,7 +1367,9 @@ and reduce_expression' state expr =
       (* Inline-Top for a top-level variable or constant, which copies
          nothing, as the local Let-Val does *)
       match inline_top_value state variable instantiation with
-      | Some ({ term = Term.Var _ | Term.Const _; _ } as e) -> e
+      | Some ({ term = Term.Var _ | Term.Const _; _ } as e)
+        when Config.fires Inline_top_value ->
+          e
       | _ -> expr)
   | Term.Lambda
       {
@@ -1356,7 +1384,8 @@ and reduce_expression' state expr =
             } );
         _;
       }
-    when x = x' && f <> x && Type.equal_ty f_var.ty expr.ty ->
+    when x = x' && f <> x && Type.equal_ty f_var.ty expr.ty && Config.fires Eta
+    ->
       (* Eta: [fun x -> f x] is [f], as [f] is a variable, so a value. Varying
          specialisations pass their continuation on in this form. *)
       f_var
@@ -1380,13 +1409,14 @@ and reduce_computation' state comp =
   (* TODO: matches of a constant *)
   | Term.CastComp (comp, dtcoer) -> cast_computation state comp dtcoer
   | Term.LetVal (e, abs) -> beta_reduce state abs e
-  | Term.Apply ({ term = Term.Lambda a; _ }, e) -> beta_reduce state a e
+  | Term.Apply ({ term = Term.Lambda a; _ }, e) when Config.fires App_fun ->
+      beta_reduce state a e
   | Term.Apply ({ term = Term.Var { variable = x; instantiation; _ }; _ }, v)
     when is_handler_value v
-         &&
-         match Assoc.lookup x state.top_definitions with
-         | Some (TopValue _) -> true
-         | _ -> false -> (
+         && (match Assoc.lookup x state.top_definitions with
+           | Some (TopValue _) -> true
+           | _ -> false)
+         && Config.fires Inline_top_handler_argument -> (
       (* Inline-Top for a function applied to a handler, so that the handler
          reaches the [with] that installs it *)
       match expand_top_application state x instantiation v with
@@ -1400,13 +1430,13 @@ and reduce_computation' state comp =
           _;
         },
         e )
-    when state.config.push_coercions ->
-      (* Push-Co-App *)
+    when Config.fires Push_co_app ->
       cast_computation state
         (optimize_computation state
            (Term.apply (expr, cast_expression state e ty_coer)))
         drty_coer
-  | Term.LetRec (defs, c) when non_recursive defs <> None -> (
+  | Term.LetRec (defs, c)
+    when non_recursive defs <> None && Config.fires Let_rec_non_recursive -> (
       (* [let rec f x = M in N] where [M] does not mention [f] is
          [let f = fun x -> M in N], which the other rules then reduce. *)
       match non_recursive defs with
@@ -1415,15 +1445,19 @@ and reduce_computation' state comp =
           reduce_computation state
             (Term.letVal (fn, Term.abstraction (Term.pVar f fn.ty, c)))
       | None -> assert false)
-  | Term.LetRec (defs, c) -> (
+  | Term.LetRec (defs, c) ->
       let c' = optimize_computation state c in
-      match keep_used_bindings defs c' with
-      | [] -> c'
-      | defs' -> Term.letRec (Assoc.of_list defs', c'))
+      let defs' = keep_used_bindings defs c' in
+      if
+        List.length defs' < List.length (Assoc.to_list defs)
+        && Config.fires Let_rec_unused
+      then
+        match defs' with [] -> c' | _ -> Term.letRec (Assoc.of_list defs', c')
+      else Term.letRec (defs, c')
   | Term.Bind (comp, abs) -> bind_computation state comp abs
   | Term.Handle ({ term = Term.Var { variable; instantiation; _ }; _ }, comp')
-    when state.config.handler_reductions
-         && inline_top_value state variable instantiation <> None -> (
+    when inline_top_value state variable instantiation <> None
+         && Config.fires Inline_top_handler -> (
       (* Inline-Top for a top-level handler, so that the handler rules see
          its clauses *)
       match inline_top_value state variable instantiation with
@@ -1433,7 +1467,8 @@ and reduce_computation' state comp =
       handle_computation state hnd comp
   | Term.Handle
       ( { term = Term.HandlerWithFinally { handler_clauses; finally_clause }; _ },
-        comp ) ->
+        comp )
+    when Config.fires With_finally ->
       (* The paper's handlers have no finally clause, and
          [with {H; finally f} handle M] means [do x <- with H handle M in f x],
          so we expand it before the handler rules apply. *)
@@ -1452,16 +1487,21 @@ and reduce_computation' state comp =
           _;
         },
         comp )
-    when state.config.push_coercions ->
-      (* Push-Co-Handle *)
+    when Config.fires Push_co_handle ->
       cast_computation state
         (optimize_computation state
            (Term.handle (expr, cast_computation state comp drty_coer1)))
         drty_coer2
-  | Term.Match (expr, [ abs ]) -> beta_reduce state abs expr
+  | Term.Match (expr, [ abs ]) when Config.fires Match_single ->
+      beta_reduce state abs expr
   | Term.Match (({ term = Term.Const _; _ } as c), abs)
-  | Term.Match (({ term = Term.Variant _; _ } as c), abs) -> (
-      match reduce_constant_match state c abs with Some t -> t | None -> comp)
+  | Term.Match (({ term = Term.Variant _; _ } as c), abs)
+    when Config.allows Match_constant -> (
+      match reduce_constant_match state c abs with
+      | Some t ->
+          Config.count Match_constant;
+          t
+      | None -> comp)
   | _ -> comp
 
 (* The shared specialisations that the terms with free variables [fvs] use,

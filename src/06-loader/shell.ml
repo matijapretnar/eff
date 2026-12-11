@@ -57,17 +57,7 @@ module Make (Backend : Language.Backend.S) = struct
 
   let initialize () =
     Random.self_init ();
-    let optimizer_state =
-      Optimizer.initial_state
-        {
-          specialize_functions = !Config.optimizator_config.specialize_functions;
-          eliminate_coercions = !Config.optimizator_config.eliminate_coercions;
-          push_coercions = !Config.optimizator_config.push_coercions;
-          handler_reductions = !Config.optimizator_config.handler_reductions;
-          purity_aware_translation =
-            !Config.optimizator_config.purity_aware_translation;
-        }
-    in
+    let optimizer_state = Optimizer.initial_state () in
     let state =
       {
         desugarer_state = Desugarer.initial_state;

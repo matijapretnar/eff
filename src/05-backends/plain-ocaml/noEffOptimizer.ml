@@ -1,11 +1,7 @@
 open Utils
 module NoEff = SyntaxNoEff
 
-type optimization_config = {
-  eliminate_coercions : bool;
-  purity_aware_translation : bool;
-}
-
+type optimization_config = { purity_aware_translation : bool }
 type state = { fuel : int; optimization_config : optimization_config }
 
 let initial_state optimization_config =
@@ -104,9 +100,9 @@ let rec sub_leafs subs (n_term : NoEff.n_term) =
       NoEff.NMatch (trm, List.map (fun (p, t) -> (p, sub_leafs subs t)) lst)
 
 (* Name is wrong *)
-let naive_lambda_lift state e =
+let naive_lambda_lift _state e =
   match get_fun_leafs e with
-  | Some leafs when state.optimization_config.eliminate_coercions -> (
+  | Some leafs -> (
       match leafs with
       | [] -> e
       | (_, (_, ty, _)) :: _ ->
@@ -148,19 +144,14 @@ and optimize_ty_coercion' state (n_coer : NoEff.n_coercion) =
 
 and reduce_ty_coercion state ty_coer = reduce_ty_coercion' state ty_coer
 
-and reduce_ty_coercion' state n_coer =
+and reduce_ty_coercion' _state n_coer =
   match n_coer with
   | NoEff.NCoerArrow (NCoerRefl, NCoerRefl)
-    when state.optimization_config.eliminate_coercions ->
-      NCoerRefl
   | NoEff.NCoerHandler (NCoerRefl, NCoerRefl)
-    when state.optimization_config.eliminate_coercions ->
-      NCoerRefl
-  | NCoerComp NCoerRefl when state.optimization_config.eliminate_coercions ->
+  | NCoerComp NCoerRefl ->
       NCoerRefl
   | (NoEff.NCoerTuple coers | NoEff.NCoerApply (_, coers))
-    when List.for_all (fun coer -> coer = NoEff.NCoerRefl) coers
-         && state.optimization_config.eliminate_coercions ->
+    when List.for_all (fun coer -> coer = NoEff.NCoerRefl) coers ->
       NCoerRefl
   | _ -> n_coer
 
@@ -240,9 +231,7 @@ and beta_reduce state ((_, trm1) as abs) trm2 =
 and reduce_term' state (n_term : NoEff.n_term) =
   (* Print.debug "Reducing noeff term: %t" (NoEff.print_term n_term); *)
   match n_term with
-  | NCast (t, (NCoerReturn NCoerRefl as _c))
-    when state.optimization_config.eliminate_coercions ->
-      NoEff.NReturn t
+  | NCast (t, (NCoerReturn NCoerRefl as _c)) -> NoEff.NReturn t
   | NCast (t, NCoerRefl) -> t
   | NBind (NReturn t, c) -> beta_reduce state c t
   | NLet (e, a) -> beta_reduce state a e
