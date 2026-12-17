@@ -236,6 +236,7 @@ let rec free_vars = function
 
 and free_vars_handler h =
   free_vars_abs_with_ty h.return_clause
+  @@@ free_vars_abs_with_ty h.finally_clause
   @@@ (Assoc.values_of h.effect_clauses
       |> List.map free_vars_abs2 |> concat_vars)
 
@@ -244,6 +245,24 @@ and free_vars_abs_with_ty (p, _ty, c) = free_vars_abs (p, c)
 
 and free_vars_abs2 (p1, p2, c) =
   free_vars c --- pattern_vars p2 --- pattern_vars p1
+
+let subterms = function
+  | NVar _ | NConst _ | NDirectPrimitive _ -> []
+  | NTuple ts -> ts
+  | NFun (_, _, t) | NCast (t, _) | NReturn t -> [ t ]
+  | NApplyTerm (t1, t2) | NHandle (t1, t2) -> [ t1; t2 ]
+  | NLet (t1, (_, t2)) | NBind (t1, (_, t2)) | NCall (_, t1, (_, _, t2)) ->
+      [ t1; t2 ]
+  | NHandler
+      { effect_clauses; return_clause = _, _, t1; finally_clause = _, _, t2; _ }
+    ->
+      t1 :: t2
+      :: List.map (fun (_, (_, _, t)) -> t) (Assoc.to_list effect_clauses)
+  | NLetRec (defs, t) ->
+      t :: List.map (fun (_, (_, t)) -> t) (Assoc.to_list defs)
+  | NMatch (t, cases) -> t :: List.map snd cases
+  | NRecord r -> Type.Field.Map.values r
+  | NVariant (_, t) -> Option.to_list t
 
 (********************** PRINT FUNCTIONS **********************)
 
