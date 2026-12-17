@@ -3153,8 +3153,12 @@
          | Node (_left, _x, _right) ->
              let _k =
               fun (_y : bool) ->
-               if _y then _explore (_left, fun (_b : int) -> _k (_op _x _b))
-               else _explore (_right, fun (_b : int) -> _k (_op _x _b))
+               if _y then
+                 let _b = _op _x in
+                 _explore (_left, fun (_b : int) -> _k (_b _b))
+               else
+                 let _b = _op _x in
+                 _explore (_right, fun (_b : int) -> _k (_b _b))
              in
              _op (* @ *) (_k true) (_k false)
          end
@@ -3183,8 +3187,11 @@
                      let _k =
                       fun (_y : bool) ->
                        if _y then
-                         _explore (_left, fun (_b : int) -> _k (_op _x _b))
-                       else _explore (_right, fun (_b : int) -> _k (_op _x _b))
+                         let _b = _op _x in
+                         _explore (_left, fun (_b : int) -> _k (_b _b))
+                       else
+                         let _b = _op _x in
+                         _explore (_right, fun (_b : int) -> _k (_b _b))
                      in
                      _op (* @ *) (_k true) (_k false)
                  end
@@ -3216,8 +3223,12 @@
          | Node (_left, _x, _right) ->
              let _k =
               fun (_y : bool) ->
-               if _y then _explore (_left, fun (_b : int) -> _k (_op _x _b))
-               else _explore (_right, fun (_b : int) -> _k (_op _x _b))
+               if _y then
+                 let _b = _op _x in
+                 _explore (_left, fun (_b : int) -> _k (_b _b))
+               else
+                 let _b = _op _x in
+                 _explore (_right, fun (_b : int) -> _k (_b _b))
              in
              (_k true >>= fun _b -> Value (_op (* @ *) _b)) >>= fun _b ->
              _k false >>= fun _b -> Value (_b _b)
@@ -3257,18 +3268,24 @@
          | Node (_left, _x, _right) ->
              let _k =
               fun (_y : bool) ->
-               if _y then _explore (_left, fun (_b : int) -> _k (_op _x _b))
-               else _explore (_right, fun (_b : int) -> _k (_op _x _b))
+               if _y then
+                 let _b = _op _x in
+                 _explore (_left, fun (_b : int) -> _k (_b _b))
+               else
+                 let _b = _op _x in
+                 _explore (_right, fun (_b : int) -> _k (_b _b))
              in
              (closed_handler
                 {
                   value_clause =
                     (fun (_b : intlist) ->
+                      let _b = _op (* @ *) _b in
                       (closed_handler
                          {
                            value_clause =
                              (fun (_b : intlist) ->
-                               fun (_ : intlist) -> _op (* @ *) _b _b);
+                               let _y = _b _b in
+                               fun (_ : intlist) -> _y);
                            effect_clauses =
                              (fun (type a)
                                (type b)
@@ -3339,8 +3356,11 @@
                      let _k =
                       fun (_y : bool) ->
                        if _y then
-                         _explore (_left, fun (_b : int) -> _k (_op _x _b))
-                       else _explore (_right, fun (_b : int) -> _k (_op _x _b))
+                         let _b = _op _x in
+                         _explore (_left, fun (_b : int) -> _k (_b _b))
+                       else
+                         let _b = _op _x in
+                         _explore (_right, fun (_b : int) -> _k (_b _b))
                      in
                      (_k true >>= fun _b -> Value (_op (* @ *) _b)) >>= fun _b ->
                      _k false >>= fun _b -> Value (_b _b)
@@ -3381,18 +3401,23 @@
                      let _k =
                       fun (_y : bool) ->
                        if _y then
-                         _explore (_left, fun (_b : int) -> _k (_op _x _b))
-                       else _explore (_right, fun (_b : int) -> _k (_op _x _b))
+                         let _b = _op _x in
+                         _explore (_left, fun (_b : int) -> _k (_b _b))
+                       else
+                         let _b = _op _x in
+                         _explore (_right, fun (_b : int) -> _k (_b _b))
                      in
                      (closed_handler
                         {
                           value_clause =
                             (fun (_b : intlist) ->
+                              let _b = _op (* @ *) _b in
                               (closed_handler
                                  {
                                    value_clause =
                                      (fun (_b : intlist) ->
-                                       fun (_ : intlist) -> _op (* @ *) _b _b);
+                                       let _y = _b _b in
+                                       fun (_ : intlist) -> _y);
                                    effect_clauses =
                                      (fun (type a)
                                        (type b)
@@ -3460,8 +3485,12 @@
                  fun (_y : unit) ->
                    let _k =
                     fun (_y : bool) ->
-                     if _y then _explore (_left, fun (_b : int) -> _k (_op _x _b))
-                     else _explore (_right, fun (_b : int) -> _k (_op _x _b))
+                     if _y then
+                       let _b = _op _x in
+                       _explore (_left, fun (_b : int) -> _k (_b _b))
+                     else
+                       let _b = _op _x in
+                       _explore (_right, fun (_b : int) -> _k (_b _b))
                    in
                    (_k true >>= fun _b -> Value (_op (* @ *) _b)) >>= fun _b ->
                    _k false >>= fun _b -> Value (_b _b) )
@@ -3490,18 +3519,24 @@
          | Node (_left, _x, _right) ->
              (let _k =
                fun (_y : bool) ->
-                if _y then _explore (_left, fun (_b : int) -> _k (_op _x _b))
-                else _explore (_right, fun (_b : int) -> _k (_op _x _b))
+                if _y then
+                  let _b = _op _x in
+                  _explore (_left, fun (_b : int) -> _k (_b _b))
+                else
+                  let _b = _op _x in
+                  _explore (_right, fun (_b : int) -> _k (_b _b))
               in
               (closed_handler
                  {
                    value_clause =
                      (fun (_b : intlist) ->
+                       let _b = _op (* @ *) _b in
                        (closed_handler
                           {
                             value_clause =
                               (fun (_b : intlist) ->
-                                fun (_ : int) -> _op (* @ *) _b _b);
+                                let _y = _b _b in
+                                fun (_ : int) -> _y);
                             effect_clauses =
                               (fun (type a)
                                 (type b)
@@ -3564,9 +3599,11 @@
                            let _k =
                             fun (_y : bool) ->
                              if _y then
-                               _explore (_left, fun (_b : int) -> _k (_op _x _b))
+                               let _b = _op _x in
+                               _explore (_left, fun (_b : int) -> _k (_b _b))
                              else
-                               _explore (_right, fun (_b : int) -> _k (_op _x _b))
+                               let _b = _op _x in
+                               _explore (_right, fun (_b : int) -> _k (_b _b))
                            in
                            (_k true >>= fun _b -> Value (_op (* @ *) _b))
                            >>= fun _b ->
@@ -3600,18 +3637,23 @@
                      (let _k =
                        fun (_y : bool) ->
                         if _y then
-                          _explore (_left, fun (_b : int) -> _k (_op _x _b))
-                        else _explore (_right, fun (_b : int) -> _k (_op _x _b))
+                          let _b = _op _x in
+                          _explore (_left, fun (_b : int) -> _k (_b _b))
+                        else
+                          let _b = _op _x in
+                          _explore (_right, fun (_b : int) -> _k (_b _b))
                       in
                       (closed_handler
                          {
                            value_clause =
                              (fun (_b : intlist) ->
+                               let _b = _op (* @ *) _b in
                                (closed_handler
                                   {
                                     value_clause =
                                       (fun (_b : intlist) ->
-                                        fun (_ : int) -> _op (* @ *) _b _b);
+                                        let _y = _b _b in
+                                        fun (_ : int) -> _y);
                                     effect_clauses =
                                       (fun (type a)
                                         (type b)
@@ -3671,8 +3713,12 @@
          | Node (_left, _x, _right) ->
              (let _k =
                fun (_y : bool) ->
-                if _y then _explore (_left, fun (_b : int) -> _k (_op _x _b))
-                else _explore (_right, fun (_b : int) -> _k (_op _x _b))
+                if _y then
+                  let _b = _op _x in
+                  _explore (_left, fun (_b : int) -> _k (_b _b))
+                else
+                  let _b = _op _x in
+                  _explore (_right, fun (_b : int) -> _k (_b _b))
               in
               fun (_s : int) -> _op (* @ *) (_k true _s) (_k false _s))
                (_x * _x)
@@ -3705,8 +3751,11 @@
                      (let _k =
                        fun (_y : bool) ->
                         if _y then
-                          _explore (_left, fun (_b : int) -> _k (_op _x _b))
-                        else _explore (_right, fun (_b : int) -> _k (_op _x _b))
+                          let _b = _op _x in
+                          _explore (_left, fun (_b : int) -> _k (_b _b))
+                        else
+                          let _b = _op _x in
+                          _explore (_right, fun (_b : int) -> _k (_b _b))
                       in
                       fun (_s : int) -> _op (* @ *) (_k true _s) (_k false _s))
                        (_x * _x)

@@ -264,6 +264,19 @@ let subterms = function
   | NRecord r -> Type.Field.Map.values r
   | NVariant (_, t) -> Option.to_list t
 
+(* Whether [x] occurs in the body of a function in [t]. The body may run many
+   times, so inlining a computation there may repeat it. *)
+let rec occurs_under_function x t =
+  let occurs t = Variable.Map.mem x (free_vars t) in
+  match t with
+  | NFun _ | NHandler _ -> occurs t
+  | NLetRec (defs, body) ->
+      List.exists
+        (fun (_, a) -> Variable.Map.mem x (free_vars_abs a))
+        (Assoc.to_list defs)
+      || occurs_under_function x body
+  | t -> List.exists (occurs_under_function x) (subterms t)
+
 (********************** PRINT FUNCTIONS **********************)
 
 let rec print_type ?max_level ty ppf =
