@@ -3244,7 +3244,8 @@
             else _explore _right (fun (_b : int) -> _k (_x - (3 * _b))) _k
           in
           _k true (fun (_b : intlist) ->
-              _k false (fun (_b : intlist) -> _k (_op (* @ *) _b _b)))
+              let _b = _op (* @ *) _b in
+              _k false (fun (_b : intlist) -> _k (_b _b)))
       end
     in
     _maxl 0
@@ -3308,7 +3309,8 @@
                 else _explore _right (fun (_b : int) -> _k (_x - (3 * _b))) _k
               in
               _k true (fun (_b : intlist) ->
-                  _k false (fun (_b : intlist) -> _k (_op (* @ *) _b _b)))
+                  let _b = _op (* @ *) _b in
+                  _k false (fun (_b : intlist) -> _k (_b _b)))
           end
         in
         _looper (_x - 1)
@@ -3360,7 +3362,8 @@
           in
           _k true
             (fun (_b : intlist) ->
-              _k false (fun (_b : intlist) -> _k (_op (* @ *) _b _b)))
+              let _b = _op (* @ *) _b in
+              _k false (fun (_b : intlist) -> _k (_b _b)))
             (_x * _x)
       end
     in
@@ -3412,7 +3415,8 @@
               in
               _k true
                 (fun (_b : intlist) ->
-                  _k false (fun (_b : intlist) -> _k (_op (* @ *) _b _b)))
+                  let _b = _op (* @ *) _b in
+                  _k false (fun (_b : intlist) -> _k (_b _b)))
                 (_x * _x)
           end
         in
@@ -3549,9 +3553,11 @@
   
   let _run =
    fun (_n : int) ->
+    let _tree = _make _n in
     let rec _loop _x =
       if _x = 0 then fun (_s : int) -> _s
       else
+        let _b = _maxl 0 in
         let rec _explore _x (_k : int -> intlist computation)
             (_k : intlist -> int -> int) =
           begin match _x with
@@ -3589,12 +3595,15 @@
                     (abs (_x - (503 * _v) + 37) mod 1009)
               in
               _k true (fun (_b : intlist) ->
-                  _k false (fun (_b : intlist) -> _k (_op (* @ *) _b _b)))
+                  let _b = _op (* @ *) _b in
+                  _k false (fun (_b : intlist) -> _k (_b _b)))
           end
         in
-        _explore (_make _n)
+        _explore _tree
           (fun (_x : int) -> Value (Cons (_x, Nil)))
-          (fun (_b : intlist) (_ : int) -> _loop (_x - 1) (_maxl 0 _b))
+          (fun (_b : intlist) ->
+            let _b = _b _b in
+            fun (_ : int) -> _loop (_x - 1) _b)
     in
     _loop 10 0
   

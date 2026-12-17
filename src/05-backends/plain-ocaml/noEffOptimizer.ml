@@ -2,10 +2,36 @@ open Utils
 module NoEff = SyntaxNoEff
 
 type optimization_config = { purity_aware_translation : bool }
-type state = { fuel : int; optimization_config : optimization_config }
+
+type state = {
+  fuel : int;
+  optimization_config : optimization_config;
+  primitives : NoEff.variable list;
+      (** The variables bound to primitive values *)
+}
 
 let initial_state optimization_config =
-  { fuel = !Config.optimization_fuel; optimization_config }
+  { fuel = !Config.optimization_fuel; optimization_config; primitives = [] }
+
+let add_primitive state x = { state with primitives = x :: state.primitives }
+
+(* Whether evaluating [t] does little work, so that inlining [t] into the body
+   of a function, which may run many times, repeats little work: a value, or a
+   primitive applied to such terms *)
+let rec is_cheap state (t : NoEff.n_term) =
+  match t with
+  | NVar _ | NConst _ | NFun _ | NHandler _ | NDirectPrimitive _ -> true
+  | NApplyTerm (t1, t2) ->
+      is_primitive_application state t1 && is_cheap state t2
+  | _ -> false
+
+and is_primitive_application state (t : NoEff.n_term) =
+  match t with
+  | NVar { variable; _ } -> List.mem variable state.primitives
+  | NDirectPrimitive _ -> true
+  | NApplyTerm (t1, t2) ->
+      is_primitive_application state t1 && is_cheap state t2
+  | _ -> false
 
 (* Optimization functions *)
 
@@ -216,17 +242,25 @@ and n_abstraction_2_args state ((pat1, pat2, term) : NoEff.n_abstraction_2_args)
     =
   (pat1, pat2, optimize_term state term)
 
-and beta_reduce state ((_, trm1) as abs) trm2 =
+and beta_reduce state ((pat, trm1) as abs) trm2 =
+  let inline () =
+    match NoEff.beta_reduce abs trm2 with
+    | Some trm -> optimize_term state trm
+    | None -> NoEff.NLet (trm2, abs)
+  in
+  let under_function () =
+    List.exists
+      (fun x -> NoEff.occurs_under_function x trm1)
+      (NoEff.pattern_vars pat)
+  in
   match (abstraction_inlinability abs, trm2) with
-  | Inlinable, _
+  | NotPresent, _ -> trm1
+  | Inlinable, _ when is_cheap state trm2 || not (under_function ()) ->
+      inline ()
   (* Inline constants and variables anyway *)
   (* Always inline handlers to optimize them *)
-  | NotInlinable, (NoEff.NVar _ | NoEff.NConst _ | NoEff.NHandler _) -> (
-      match NoEff.beta_reduce abs trm2 with
-      | Some trm -> optimize_term state trm
-      | None -> NoEff.NLet (trm2, abs))
-  | NotPresent, _ -> trm1
-  | NotInlinable, _ -> NoEff.NLet (trm2, abs)
+  | _, (NoEff.NVar _ | NoEff.NConst _ | NoEff.NHandler _) -> inline ()
+  | _ -> NoEff.NLet (trm2, abs)
 
 and reduce_term' state (n_term : NoEff.n_term) =
   (* Print.debug "Reducing noeff term: %t" (NoEff.print_term n_term); *)

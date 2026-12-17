@@ -99,7 +99,12 @@ module Backend : Language.Backend.S = struct
     { state with prog = SyntaxNoEff.TopLetRec defs' :: state.prog }
 
   let load_primitive_value state x prim =
-    { state with primitive_values = Assoc.update x prim state.primitive_values }
+    {
+      state with
+      primitive_values = Assoc.update x prim state.primitive_values;
+      no_eff_optimizer_state =
+        NoEffOptimizer.add_primitive state.no_eff_optimizer_state x;
+    }
 
   let load_primitive_effect state eff prim =
     { state with primitive_effects = (eff, prim) :: state.primitive_effects }
