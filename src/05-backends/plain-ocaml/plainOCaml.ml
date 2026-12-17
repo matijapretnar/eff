@@ -20,7 +20,7 @@ module Backend : Language.Backend.S = struct
     no_eff_optimizer_state : NoEffOptimizer.state;
     primitive_values :
       (Language.Term.Variable.t, Language.Primitives.primitive_value) Assoc.t;
-    primitive_effects : Term.eff list;
+    primitive_effects : (Term.eff * Language.Primitives.primitive_effect) list;
   }
 
   let initial_state =
@@ -101,8 +101,8 @@ module Backend : Language.Backend.S = struct
   let load_primitive_value state x prim =
     { state with primitive_values = Assoc.update x prim state.primitive_values }
 
-  let load_primitive_effect state eff _prim =
-    { state with primitive_effects = eff :: state.primitive_effects }
+  let load_primitive_effect state eff prim =
+    { state with primitive_effects = (eff, prim) :: state.primitive_effects }
 
   let process_tydef state tydefs =
     let converter Type.{ params; type_def } =
@@ -117,14 +117,29 @@ module Backend : Language.Backend.S = struct
       TranslateNoEff2Ocaml.add_primitive_values translate_noeff_config
         state.primitive_values
     in
-    if !Config.include_header_open then
-      Format.fprintf !Config.output_formatter "open OcamlHeader;;";
+    let ppf = !Config.output_formatter in
+    let direct = TranslateNoEff2Ocaml.direct () in
+    if direct then Format.fprintf ppf "%s@." OcamlHandlersHeaderSource.source
+    else if !Config.include_header_open then
+      Format.fprintf ppf "open OcamlHeader;;";
     List.iter
-      (fun eff ->
+      (fun (eff, _) ->
         let eff' = TranslateExEff2NoEff.elab_effect eff in
-        Format.fprintf !Config.output_formatter "(* primitive effect *) %t\n"
+        Format.fprintf ppf "(* primitive effect *) %t\n"
           (TranslateNoEff2Ocaml.pp_def_effect eff'))
       (List.rev state.primitive_effects);
+    if direct then (
+      (* The handler around each top-level computation, which runs the
+         primitive operations *)
+      Format.fprintf ppf "let _ocaml_tophandler c =@.  match c () with@.";
+      List.iter
+        (fun ((eff : Term.eff), prim) ->
+          let x, k, body = Primitives.top_level_handler_source prim in
+          Format.fprintf ppf "  | effect %t %s, %s -> %s@."
+            (Language.Effect.print eff.term)
+            x k body)
+        (List.rev state.primitive_effects);
+      Format.fprintf ppf "  | x -> x@.;;@.");
     List.iter
       (fun cmd ->
         Format.fprintf !Config.output_formatter "%t\n"

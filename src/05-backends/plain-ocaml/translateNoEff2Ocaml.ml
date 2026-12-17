@@ -23,6 +23,12 @@ let add_primitive_values state primitive_values =
 
 let print = Format.fprintf
 
+(* For OCaml 5 handlers, the same NoEff is printed in direct style: a
+   computation performs its operations as OCaml effects, so it has the type of
+   its result, and a handler is a function that takes its computation as a
+   thunk. The runtime is [ocamlHeader/ocamlHandlersHeader.ml]. *)
+let direct () = !Config.backend = Config.Handlers
+
 let rec pp_sequence sep pp xs ppf =
   match xs with
   | [] -> ()
@@ -105,8 +111,11 @@ let rec pp_type noeff_ty ppf =
   | NTyBasic t -> print ppf "%t" (Const.print_ty t)
   | NTyArrow (ty1, ty2) ->
       print ppf "@[<h>(%t ->@ %t)@]" (pp_type ty1) (pp_type ty2)
+  | NTyHandler (ty1, ty2) when direct () ->
+      print ppf "@[<h>((unit -> %t) ->@ %t)@]" (pp_type ty1) (pp_type ty2)
   | NTyHandler (ty1, ty2) ->
       print ppf "@[<h>(%t computation ->@ %t)@]" (pp_type ty1) (pp_type ty2)
+  | NTyComp ty when direct () -> pp_type ty ppf
   | NTyComp ty -> print ppf "%t computation" (pp_type ty)
 
 let rec pp_pattern ?(safe = true) state pat ppf =
@@ -225,7 +234,20 @@ let rec pp_term ?max_level ?(top_level = false) state noEff_term ppf =
       print ~at_level:1 "@[<hov 2>%t @,%t@]"
         (pp_coercion ~max_level:1 c)
         (pp_term state ~max_level:0 t)
+  | NReturn t when direct () -> pp_term state ?max_level t ppf
   | NReturn t -> print ~at_level:1 "Value %t" (pp_term state ~max_level:0 t)
+  | NHandler { effect_clauses; return_clause; finally_clause; _ } when direct ()
+    ->
+      (* OCaml forwards the operations that the handler does not handle, so
+         a forwarding and a closed handler are the same. *)
+      let c = Variable.fresh "c" in
+      print ~at_level:2
+        "@[<hv 2>fun %t ->@ (fun %t) @[<hv>(match %t () with@ | %t%t)@]@]"
+        (pp_variable state c)
+        (pp_abs_with_ty state finally_clause)
+        (pp_variable state c)
+        (pp_abs_with_ty state return_clause)
+        (pp_direct_effect_cls state effect_clauses)
   | NHandler { forwarding; effect_clauses; return_clause; finally_clause } ->
       let handler = if forwarding then "handler" else "closed_handler" in
       (* Top level handlers need to be printed in a fully applied form,
@@ -256,7 +278,7 @@ let rec pp_term ?max_level ?(top_level = false) state noEff_term ppf =
       print ~at_level:2 "@[<hv>@[<hv>%tin@] @,%t@]" (pp_let_rec state defs)
         (pp_term state t2)
   | NMatch (t, []) ->
-      print ~at_level:2 "@[<hv>match %t with@, _ -> assert false@]"
+      print ~at_level:2 "@[<hv>(match %t with@, _ -> assert false)@]"
         (pp_term state t)
   | NMatch
       ( t1,
@@ -287,14 +309,27 @@ let rec pp_term ?max_level ?(top_level = false) state noEff_term ppf =
       print ~at_level:2 "@[<hv>begin match %t with @, %t end @]"
         (pp_term state t)
         (pp_sequence "@, | " (pp_abs state) cases)
+  | NCall (e, t, (p, ty, t')) when direct () ->
+      print ~at_level:2
+        "@[<hv>@[<hv>let (%t : %t) = Effect.perform (%t %t) in@] @,%t@]"
+        (pp_pattern state p) (pp_type ty) (pp_effect e)
+        (pp_term state ~max_level:0 t)
+        (pp_term state t')
   | NCall (e, t, abs_ty) ->
       print ~at_level:2 "@[<hov 2> Call (%t, (%t), (fun %t))@]" (pp_effect e)
         (pp_term state t)
         (pp_abs_with_ty state abs_ty)
+  | NBind (t1, (pat, t2)) when direct () ->
+      print ~at_level:2 "@[<hv>@[<hv>let %t = %t in@] @,%t@]"
+        (pp_pattern state pat) (pp_term state t1) (pp_term state t2)
   | NBind (t, abs) ->
       print ~at_level:2 "@[<hov 2>%t >>= (fun %t)@]"
         (pp_term state ~max_level:1 t)
         (pp_abs state abs)
+  | NHandle (t1, t2) when direct () ->
+      print ~at_level:1 "@[<hov 2>%t @,(fun () -> %t)@]"
+        (pp_term state ~max_level:1 t2)
+        (pp_term state t1)
   | NHandle (t1, t2) ->
       print ~at_level:1 "@[<hov 2>%t @,%t@]"
         (pp_term state ~max_level:1 t2)
@@ -339,6 +374,25 @@ and pp_top_let_rec state lst ppf =
   in
   pp_lets "let rec" pp_top_let_rec_def lst ppf
 
+(* The effect clauses of a direct-style handler. Eff's continuations may be
+   resumed more than once, so each resumption resumes a copy. *)
+and pp_direct_effect_cls state eff_cls ppf =
+  let pp_clause (((_, (ty1, _)) as eff), (pat1, pat2, t)) ppf =
+    match pat2 with
+    | PNVar k ->
+        print ppf
+          "@ @[<hv 2>| effect %t (%t : %t), %t ->@ let %t y = \
+           Effect.Deep.continue (Multicont.Deep.clone_continuation %t) y in@ \
+           %t@]"
+          (pp_effect eff) (pp_pattern state pat1) (pp_type ty1)
+          (pp_variable state k) (pp_variable state k) (pp_variable state k)
+          (pp_term state t)
+    | _ ->
+        print ppf "@ @[<hv 2>| effect %t (%t : %t), _ ->@ %t@]" (pp_effect eff)
+          (pp_pattern state pat1) (pp_type ty1) (pp_term state t)
+  in
+  pp_sequence "" pp_clause (Assoc.to_list eff_cls) ppf
+
 and pp_effect_cls state forwarding eff_cls ppf =
   let pp_effect_abs2 (((_, (ty1, _)) as eff), (pat1, pat2, t)) ppf =
     print ppf "@[<hv 2>| %t -> fun (%t : %t) %t -> %t @]" (pp_effect eff)
@@ -363,10 +417,14 @@ and pp_effect_cls state forwarding eff_cls ppf =
     default
 
 let pp_def_effect (eff, (ty1, ty2)) ppf =
-  print ppf
-    "@[type(_, _) eff_internal_effect += %t : (%t, %t) eff_internal_effect \
-     @]@.;;"
-    (Effect.print eff) (pp_type ty1) (pp_type ty2)
+  if direct () then
+    print ppf "@[type _ Effect.t += %t : %t -> %t Effect.t@]@.;;"
+      (Effect.print eff) (pp_type ty1) (pp_type ty2)
+  else
+    print ppf
+      "@[type(_, _) eff_internal_effect += %t : (%t, %t) eff_internal_effect \
+       @]@.;;"
+      (Effect.print eff) (pp_type ty1) (pp_type ty2)
 
 let pp_let_def ?(top_level = false) state (p, ws, t) ppf =
   print ppf "%t %t = @,%t" (pp_pattern state p) (pp_coercion_vars ws)
@@ -400,6 +458,8 @@ let pp_tydef (name, (params, tydef)) ppf =
 
 let pp_cmd state cmd ppf =
   match cmd with
+  | Term ([], t) when direct () ->
+      print ppf "let _ = _ocaml_tophandler (fun () -> %t)@.;;" (pp_term state t)
   | Term ([], t) -> print ppf "%t@.;;" (pp_term state t)
   | Term (ws, t) ->
       print ppf "fun %t -> %t@.;;" (pp_coercion_vars ws) (pp_term state t)

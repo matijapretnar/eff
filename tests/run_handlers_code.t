@@ -145,18 +145,12 @@
   ======================================================================
   codegen/test1.eff
   ----------------------------------------------------------------------
-  Warning: [#typeof] commands are ignored when compiling to OCaml Handlers.
-  Warning: [#typeof] commands are ignored when compiling to OCaml Handlers.
   ======================================================================
   codegen/test10.eff
   ----------------------------------------------------------------------
-  Warning: [#typeof] commands are ignored when compiling to OCaml Handlers.
-  Warning: [#typeof] commands are ignored when compiling to OCaml Handlers.
   ======================================================================
   codegen/test11.eff
   ----------------------------------------------------------------------
-  Warning: [#typeof] commands are ignored when compiling to OCaml Handlers.
-  Warning: [#typeof] commands are ignored when compiling to OCaml Handlers.
   ======================================================================
   codegen/test12.eff
   ----------------------------------------------------------------------
@@ -184,8 +178,6 @@
   ======================================================================
   codegen/test2.eff
   ----------------------------------------------------------------------
-  Warning: [#typeof] commands are ignored when compiling to OCaml Handlers.
-  Warning: [#typeof] commands are ignored when compiling to OCaml Handlers.
   ======================================================================
   codegen/test20.eff
   ----------------------------------------------------------------------

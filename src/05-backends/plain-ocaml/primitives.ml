@@ -42,3 +42,14 @@ let primitive_source = function
   | Primitives.StringOfInt -> "string_of_int"
   | Primitives.StringSub -> "sub"
   | Primitives.ToString -> "to_string"
+
+(* How the top-level handler of the OCaml 5 handlers backend runs a primitive
+   operation: the parameter, the continuation and the body of its clause *)
+let top_level_handler_source = function
+  | Primitives.Print -> ("s", "k", "print_string s; Effect.Deep.continue k ()")
+  | Primitives.RandomInt -> ("i", "k", "Effect.Deep.continue k (Random.int i)")
+  | Primitives.RandomFloat ->
+      ("f", "k", "Effect.Deep.continue k (Random.float f)")
+  | Primitives.Read -> ("()", "k", "Effect.Deep.continue k (read_line ())")
+  | Primitives.Raise -> ("_", "_", "failwith \"Not supported\"")
+  | Primitives.Write -> ("_", "_", "failwith \"Not supported\"")

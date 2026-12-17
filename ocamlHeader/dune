@@ -1,2 +1,18 @@
 (library
- (name ocamlHeader))
+ (name ocamlHeader)
+ (modules ocamlHeader))
+
+; The header of the OCaml 5 handlers backend is not a library: the backend
+; copies it into each generated file.
+
+(rule
+ (with-stdout-to
+  ocamlHandlersHeaderSource.ml
+  (progn
+   (echo "let source = {|")
+   (cat ocamlHandlersHeader.ml)
+   (echo "|}"))))
+
+(library
+ (name ocamlHandlersHeaderSource)
+ (modules ocamlHandlersHeaderSource))

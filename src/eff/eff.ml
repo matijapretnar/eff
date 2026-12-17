@@ -188,8 +188,7 @@ let main =
     let (module Backend : Language.Backend.S) =
       match !Config.backend with
       | Config.Runtime -> (module Runtime.Backend)
-      | Config.Handlers -> (module OcamlHandlers.Backend)
-      | Config.Ocaml -> (module PlainOCaml.Backend)
+      | Config.Handlers | Config.Ocaml -> (module PlainOCaml.Backend)
       | Config.Dot -> (module Dot.Backend)
     in
     let (module Shell) =
@@ -204,12 +203,7 @@ let main =
     let state =
       (* Load the standard library. *)
       if !Config.use_stdlib then
-        let stdlib =
-          match !Config.backend with
-          | Config.Runtime | Config.Ocaml | Config.Dot ->
-              Loader.Stdlib_eff.source
-          | Config.Handlers -> OcamlHandlers.stdlib
-        in
+        let stdlib = Loader.Stdlib_eff.source in
         Shell.load_source stdlib state
       else state
     in
