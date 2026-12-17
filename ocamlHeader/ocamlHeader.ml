@@ -105,3 +105,4 @@ let coer_fun_to_hand coer1 coer2 f comp =
   | Call (_eff, _arg, _k) -> failwith "Unsafe coercion"
 
 let coer_list coer = List.map coer
+let coer_option coer = Option.map coer
