@@ -9,10 +9,17 @@ type state = {
   inlinable_primitives :
     (Language.Term.Variable.t, Language.Primitives.primitive_value) Assoc.t;
   optimization_config : optimization_config;
+  clone_continuations : bool;
+      (** In direct style, whether a handler resumes a copy of its continuation.
+          See [resumes_at_most_once]. *)
 }
 
 let initial_state optimization_config =
-  { inlinable_primitives = Assoc.empty; optimization_config }
+  {
+    inlinable_primitives = Assoc.empty;
+    optimization_config;
+    clone_continuations = true;
+  }
 
 let add_primitive_values state primitive_values =
   {
@@ -28,6 +35,56 @@ let print = Format.fprintf
    its result, and a handler is a function that takes its computation as a
    thunk. The runtime is [ocamlHeader/ocamlHandlersHeader.ml]. *)
 let direct () = !Config.backend = Config.Handlers
+
+(* Eff's continuations may be resumed more than once, but an OCaml
+   continuation may be resumed only once, so a direct-style handler may need to
+   resume a copy. A copy takes time proportional to the size of the
+   continuation: in handler_sieve, with one handler for each prime, this made
+   the program six times slower. If each handler clause of the program resumes
+   its continuation at most once, no code runs more than once, so no
+   continuation is resumed twice, and the handlers need no copies. *)
+
+(* An upper bound on how many times [t] resumes [k] when [t] runs once: 0, 1,
+   or 2 for two or more. A use of [k] other than an application, and a use
+   under a function, counts as two. *)
+let rec resumptions k t =
+  let occurs t = Variable.Map.mem k (free_vars t) in
+  let sum ts = List.fold_left (fun n t -> min 2 (n + resumptions k t)) 0 ts in
+  match t with
+  | NVar { variable; _ } -> if variable = k then 2 else 0
+  | NApplyTerm (NVar { variable; _ }, t) when variable = k ->
+      min 2 (1 + resumptions k t)
+  | (NFun _ | NHandler _) when occurs t -> 2
+  | NLetRec (defs, _)
+    when List.exists
+           (fun (_, a) -> Variable.Map.mem k (free_vars_abs a))
+           (Assoc.to_list defs) ->
+      2
+  | NMatch (t, cases) ->
+      List.fold_left (fun n (_, t) -> max n (resumptions k t)) 0 cases
+      |> fun n -> min 2 (n + resumptions k t)
+  | t -> sum (subterms t)
+
+let rec resumes_at_most_once t =
+  (match t with
+    | NHandler { effect_clauses; _ } ->
+        List.for_all
+          (function _, (_, PNVar k, t) -> resumptions k t <= 1 | _ -> true)
+          (Assoc.to_list effect_clauses)
+    | _ -> true)
+  && List.for_all resumes_at_most_once (subterms t)
+
+let program_resumes_at_most_once cmds =
+  let cmd_terms = function
+    | Term (_, t) -> [ t ]
+    | TopLet defs -> List.map (fun (_, _, t) -> t) defs
+    | TopLetRec defs ->
+        List.map (fun (_, (_, (_, t))) -> t) (Assoc.to_list defs)
+    | DefEffect _ | TyDef _ -> []
+  in
+  List.for_all
+    (fun cmd -> List.for_all resumes_at_most_once (cmd_terms cmd))
+    cmds
 
 let rec pp_sequence sep pp xs ppf =
   match xs with
@@ -374,18 +431,21 @@ and pp_top_let_rec state lst ppf =
   in
   pp_lets "let rec" pp_top_let_rec_def lst ppf
 
-(* The effect clauses of a direct-style handler. Eff's continuations may be
-   resumed more than once, so each resumption resumes a copy. *)
+(* The effect clauses of a direct-style handler *)
 and pp_direct_effect_cls state eff_cls ppf =
+  let pp_continuation k ppf =
+    if state.clone_continuations then
+      print ppf "(Multicont.Deep.clone_continuation %t)" (pp_variable state k)
+    else pp_variable state k ppf
+  in
   let pp_clause (((_, (ty1, _)) as eff), (pat1, pat2, t)) ppf =
     match pat2 with
     | PNVar k ->
         print ppf
           "@ @[<hv 2>| effect %t (%t : %t), %t ->@ let %t y = \
-           Effect.Deep.continue (Multicont.Deep.clone_continuation %t) y in@ \
-           %t@]"
+           Effect.Deep.continue %t y in@ %t@]"
           (pp_effect eff) (pp_pattern state pat1) (pp_type ty1)
-          (pp_variable state k) (pp_variable state k) (pp_variable state k)
+          (pp_variable state k) (pp_variable state k) (pp_continuation k)
           (pp_term state t)
     | _ ->
         print ppf "@ @[<hv 2>| effect %t (%t : %t), _ ->@ %t@]" (pp_effect eff)

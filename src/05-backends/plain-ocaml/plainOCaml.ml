@@ -114,8 +114,13 @@ module Backend : Language.Backend.S = struct
 
   let finalize state =
     let pp_state =
-      TranslateNoEff2Ocaml.add_primitive_values translate_noeff_config
-        state.primitive_values
+      {
+        (TranslateNoEff2Ocaml.add_primitive_values translate_noeff_config
+           state.primitive_values)
+        with
+        clone_continuations =
+          not (TranslateNoEff2Ocaml.program_resumes_at_most_once state.prog);
+      }
     in
     let ppf = !Config.output_formatter in
     let direct = TranslateNoEff2Ocaml.direct () in
