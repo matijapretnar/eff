@@ -273,6 +273,18 @@ and cast_computation state comp coer =
   | Term.LetRec (defs, comp), _ when state.config.push_coercions ->
       (* Push-Co-Rec-Fun *)
       Term.letRec (defs, cast_computation state comp coer)
+  | Term.LetVal (expr, abs), _ when state.config.push_coercions ->
+      (* Push-Co-Let-Val *)
+      Term.letVal (expr, cast_abstraction state abs coer)
+  | Term.Value expr, (tcoer, dcoer)
+    when (not (TyCoercion.is_trivial_ty_coercion tcoer))
+         && state.config.push_coercions ->
+      (* Push-Co-Ret: the type coercion moves into the value, and only the
+         dirt coercion stays *)
+      let _, ty' = tcoer.ty in
+      cast_computation state
+        (Term.value (cast_expression state expr tcoer))
+        (TyCoercion.bangCoercion (TyCoercion.reflTy ty', dcoer))
   | Term.Match (expr, cases), _ when state.config.push_coercions ->
       (* Push-Co-Match, which the paper does not have *)
       let _, drty = coer.ty in
