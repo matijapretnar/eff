@@ -264,6 +264,33 @@ let subterms = function
   | NRecord r -> Type.Field.Map.values r
   | NVariant (_, t) -> Option.to_list t
 
+(* [t] with [f] applied to its immediate subterms, those of [subterms] *)
+let map_subterms f = function
+  | (NVar _ | NConst _ | NDirectPrimitive _) as t -> t
+  | NTuple ts -> NTuple (List.map f ts)
+  | NFun (p, ty, t) -> NFun (p, ty, f t)
+  | NCast (t, c) -> NCast (f t, c)
+  | NReturn t -> NReturn (f t)
+  | NApplyTerm (t1, t2) -> NApplyTerm (f t1, f t2)
+  | NHandle (t1, t2) -> NHandle (f t1, f t2)
+  | NLet (t1, (p, t2)) -> NLet (f t1, (p, f t2))
+  | NBind (t1, (p, t2)) -> NBind (f t1, (p, f t2))
+  | NCall (eff, t1, (p, ty, t2)) -> NCall (eff, f t1, (p, ty, f t2))
+  | NHandler h ->
+      let p1, ty1, t1 = h.return_clause and p2, ty2, t2 = h.finally_clause in
+      NHandler
+        {
+          h with
+          return_clause = (p1, ty1, f t1);
+          finally_clause = (p2, ty2, f t2);
+          effect_clauses =
+            Assoc.map (fun (x, k, t) -> (x, k, f t)) h.effect_clauses;
+        }
+  | NLetRec (defs, t) -> NLetRec (Assoc.map (fun (p, t) -> (p, f t)) defs, f t)
+  | NMatch (t, cases) -> NMatch (f t, List.map (fun (p, t) -> (p, f t)) cases)
+  | NRecord r -> NRecord (Type.Field.Map.map f r)
+  | NVariant (lbl, t) -> NVariant (lbl, Option.map f t)
+
 (* Whether [x] occurs in the body of a function in [t]. The body may run many
    times, so inlining a computation there may repeat it. *)
 let rec occurs_under_function x t =

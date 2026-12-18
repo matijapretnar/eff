@@ -289,6 +289,15 @@ and reduce_term' state (n_term : NoEff.n_term) =
           defs
       in
       NoEff.NLetRec (defs, t)
+  | NFun
+      ( PNVar y,
+        _,
+        NApplyTerm
+          ( (NVar { variable = k; _ } as k_var),
+            NVar { variable = y'; coercions = [] } ) )
+    when y = y' && k <> y ->
+      (* NoEff-Eta *)
+      k_var
   | NApplyTerm (NFun (p, _, c), t) -> beta_reduce state (p, c) t
   | NApplyTerm (NLetRec (e, t), t2) -> NLetRec (e, NApplyTerm (t, t2))
   | NMatch _ -> naive_lambda_lift state n_term
@@ -300,3 +309,121 @@ and reduce_term state n_term =
 
 let optimize_top_rec_definitions state defs =
   Assoc.map (fun (params, abs) -> (params, optimize_abstraction state abs)) defs
+
+(* NoEff-Tuple-Param: a recursive function [f (p1, ..., pn) = fun q -> M] whose
+   every use is a call [f e1 e2] becomes [f (p1, ..., pn, q) = M], and a call
+   [f (e1', ..., en') e2] becomes [f (e1', ..., en', e2)]. OCaml allocates the
+   tuple in the first call, but not in the second, where the tuple is the whole
+   argument of a known function. Such functions are specialisations for a
+   handler whose return clause gives a function, such as a state handler. A
+   first argument [e1] that is not a tuple is matched first; it is a value,
+   so the order of evaluation does not matter. *)
+
+let is_var f = function
+  | NoEff.NVar { variable; coercions = [] } -> variable = f
+  | _ -> false
+
+(* Whether [t] uses [f] other than in a call [f e1 e2] *)
+let rec other_uses f (t : NoEff.n_term) =
+  match t with
+  | NApplyTerm (NApplyTerm (g, e1), e2) when is_var f g ->
+      other_uses f e1 || other_uses f e2
+  | NVar { variable; _ } -> variable = f
+  | t -> List.exists (other_uses f) (NoEff.subterms t)
+
+let rec tuple_calls f n (t : NoEff.n_term) =
+  match t with
+  | NApplyTerm (NApplyTerm (g, e1), e2) when is_var f g -> (
+      let e1 = tuple_calls f n e1 and e2 = tuple_calls f n e2 in
+      match e1 with
+      | NoEff.NTuple es -> NoEff.NApplyTerm (g, NTuple (es @ [ e2 ]))
+      | _ ->
+          let xs = List.init n (fun _ -> NoEff.Variable.fresh "x") in
+          let var x = NoEff.NVar { variable = x; coercions = [] } in
+          NLet
+            ( e1,
+              ( PNTuple (List.map (fun x -> NoEff.PNVar x) xs),
+                NApplyTerm (g, NTuple (List.map var xs @ [ e2 ])) ) ))
+  | t -> NoEff.map_subterms (tuple_calls f n) t
+
+(* The definitions [defs] after NoEff-Tuple-Param, where [used_outside f]
+   tells whether a term outside [defs] uses [f] other than in a full call, and
+   the functions [(f, n)] whose calls outside [defs] must change *)
+let tuple_param_defs (defs : NoEff.n_rec_definitions) used_outside =
+  let bodies = List.map (fun (_, (_, t)) -> t) (Assoc.to_list defs) in
+  let changed =
+    List.filter_map
+      (fun (f, (p, t)) ->
+        match (p, t) with
+        | NoEff.PNTuple ps, NoEff.NFun _
+          when (not (List.exists (other_uses f) bodies))
+               && (not (used_outside f)) ->
+            Some (f, List.length ps)
+        | _ -> None)
+      (Assoc.to_list defs)
+  in
+  let calls t = List.fold_left (fun t (f, n) -> tuple_calls f n t) t changed in
+  let defs =
+    Assoc.kmap
+      (fun (f, (p, t)) ->
+        match (List.mem_assoc f changed, p, t) with
+        | true, NoEff.PNTuple ps, NoEff.NFun (q, _, m) ->
+            (f, (NoEff.PNTuple (ps @ [ q ]), calls m))
+        | _ -> (f, (p, calls t)))
+      defs
+  in
+  (defs, calls)
+
+let rec tuple_params_term (t : NoEff.n_term) =
+  match NoEff.map_subterms tuple_params_term t with
+  | NLetRec (defs, body) ->
+      let defs, calls = tuple_param_defs defs (fun f -> other_uses f body) in
+      NLetRec (defs, calls body)
+  | t -> t
+
+let cmd_terms = function
+  | NoEff.Term (_, t) -> [ t ]
+  | TopLet defs -> List.map (fun (_, _, t) -> t) defs
+  | TopLetRec defs -> List.map (fun (_, (_, (_, t))) -> t) (Assoc.to_list defs)
+  | DefEffect _ | TyDef _ -> []
+
+let map_cmd f = function
+  | NoEff.Term (ws, t) -> NoEff.Term (ws, f t)
+  | TopLet defs -> TopLet (List.map (fun (p, ws, t) -> (p, ws, f t)) defs)
+  | TopLetRec defs ->
+      TopLetRec (Assoc.map (fun (ws, (p, t)) -> (ws, (p, f t))) defs)
+  | cmd -> cmd
+
+(* A top-level name that the source cannot mention, such as that of a shared
+   specialisation. Only such functions change at the top level, so that the
+   functions of the source keep their types for the code that calls them. *)
+let is_internal f = NoEff.Variable.fold (fun name _ -> name.[0] = '$') f
+
+(* NoEff-Tuple-Param for the whole program [cmds], in order *)
+let rec tuple_params cmds =
+  match cmds with
+  | [] -> []
+  | cmd :: cmds -> (
+      match map_cmd tuple_params_term cmd with
+      | TopLetRec defs ->
+          let mine, others =
+            List.partition
+              (fun (f, (ws, _)) -> ws = [] && is_internal f)
+              (Assoc.to_list defs)
+          in
+          let later = List.concat_map cmd_terms cmds in
+          let outside = List.map (fun (_, (_, (_, t))) -> t) others @ later in
+          let mine, calls =
+            tuple_param_defs
+              (Assoc.of_list (List.map (fun (f, (_, abs)) -> (f, abs)) mine))
+              (fun f -> List.exists (other_uses f) outside)
+          in
+          let defs =
+            Assoc.of_list
+              (List.map (fun (f, abs) -> (f, ([], abs))) (Assoc.to_list mine)
+              @ List.map
+                  (fun (f, (ws, (p, t))) -> (f, (ws, (p, calls t))))
+                  others)
+          in
+          NoEff.TopLetRec defs :: tuple_params (List.map (map_cmd calls) cmds)
+      | cmd -> cmd :: tuple_params cmds)

@@ -285,10 +285,7 @@
     _place (1, Nil)
   
   let find_solution = _find_solution
-  
-  let _queens_all =
-   fun (_number_of_queens : int) -> _find_solution _number_of_queens
-  
+  let _queens_all = _find_solution
   let queens_all = _queens_all
   
   type _ Effect.t += CountPut : int -> unit Effect.t
@@ -316,10 +313,10 @@
   
   let _testGenerator =
    fun (_n : int) ->
-    let rec _generateFromTo (_l, _u) (_x : int) =
-      if _l > _u then _x else _generateFromTo (_l + 1, _u) (_x + _l)
+    let rec _generateFromTo (_l, _u, _x) =
+      if _l > _u then _x else _generateFromTo (_l + 1, _u, _x + _l)
     in
-    _generateFromTo (1, _n) 0
+    _generateFromTo (1, _n, 0)
   
   let testGenerator = _testGenerator
   ======================================================================
@@ -1387,7 +1384,7 @@
   
   let rec _loop_pure _x = if _x = 0 then () else _loop_pure (_x - 1)
   let loop_pure = _loop_pure
-  let _test_pure = fun (_n : int) -> _loop_pure _n
+  let _test_pure = _loop_pure
   let test_pure = _test_pure
   
   type _ Effect.t += Fail : unit -> empty Effect.t
@@ -1399,7 +1396,7 @@
     else _loop_latent (_x - 1)
   
   let loop_latent = _loop_latent
-  let _test_latent = fun (_n : int) -> _loop_latent _n
+  let _test_latent = _loop_latent
   let test_latent = _test_latent
   
   type _ Effect.t += Incr : unit -> unit Effect.t
@@ -2304,7 +2301,7 @@
                         >>= fun _b -> _b _xs
                       else _fail ()
                   end))
-        else _handled_term () (fun (_y : int) -> _k _y))
+        else _handled_term () _k)
   
   and _handled_term _x (_k : int -> (string list -> int computation) computation)
       =
@@ -2320,7 +2317,7 @@
                         >>= fun _b -> _b _xs
                       else _fail ()
                   end))
-        else _handled_factor () (fun (_y : int) -> _k _y))
+        else _handled_factor () _k)
   
   and _handled_factor _x
       (_k : int -> (string list -> int computation) computation) =
@@ -4301,7 +4298,7 @@
     _find_max (_tester _m) (fun (_x : int) -> _x)
   
   let effect_max = _effect_max
-  let _test_max = fun (_m : int) -> _effect_max _m
+  let _test_max = _effect_max
   let test_max = _test_max
   let _op = fun (_x : int) (_y : int) -> _x - (3 * _y)
   let op = _op

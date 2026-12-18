@@ -133,13 +133,18 @@ module Backend : Language.Backend.S = struct
     { state with prog = SyntaxNoEff.TyDef tydefs' :: state.prog }
 
   let finalize state =
+    let prog = List.rev state.prog in
+    let prog =
+      if !Config.enable_optimization then NoEffOptimizer.tuple_params prog
+      else prog
+    in
     let pp_state =
       {
         (TranslateNoEff2Ocaml.add_primitive_values translate_noeff_config
            state.primitive_values)
         with
         clone_continuations =
-          not (TranslateNoEff2Ocaml.program_resumes_at_most_once state.prog);
+          not (TranslateNoEff2Ocaml.program_resumes_at_most_once prog);
       }
     in
     let ppf = !Config.output_formatter in
@@ -173,5 +178,5 @@ module Backend : Language.Backend.S = struct
       (fun cmd ->
         Format.fprintf !Config.output_formatter "%t\n"
           (TranslateNoEff2Ocaml.pp_cmd pp_state cmd))
-      (List.rev state.prog)
+      prog
 end
