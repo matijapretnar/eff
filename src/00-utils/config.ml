@@ -51,11 +51,14 @@ type rule =
       (** A member of a recursive group joins the specialisation of the group *)
   | Push_co_app
   | Push_co_do
+  | Push_co_fun
   | Push_co_handle
+  | Push_co_let_val
   | Push_co_match  (** Not in the paper *)
   | Push_co_op
   | Push_co_pair
   | Push_co_rec_fun
+  | Push_co_ret
   | With_cast
   | With_do
   | With_finally  (** A handler with a [finally] clause becomes a sequence *)
@@ -104,11 +107,14 @@ let rule_name = function
   | Mutual_recursion_join -> "Mutual-Recursion-Join"
   | Push_co_app -> "Push-Co-App"
   | Push_co_do -> "Push-Co-Do"
+  | Push_co_fun -> "Push-Co-Fun"
   | Push_co_handle -> "Push-Co-Handle"
+  | Push_co_let_val -> "Push-Co-Let-Val"
   | Push_co_match -> "Push-Co-Match"
   | Push_co_op -> "Push-Co-Op"
   | Push_co_pair -> "Push-Co-Pair"
   | Push_co_rec_fun -> "Push-Co-Rec-Fun"
+  | Push_co_ret -> "Push-Co-Ret"
   | With_cast -> "With-Cast"
   | With_do -> "With-Do"
   | With_finally -> "With-Finally"
@@ -153,11 +159,14 @@ let rules =
     Mutual_recursion_join;
     Push_co_app;
     Push_co_do;
+    Push_co_fun;
     Push_co_handle;
+    Push_co_let_val;
     Push_co_match;
     Push_co_op;
     Push_co_pair;
     Push_co_rec_fun;
+    Push_co_ret;
     With_cast;
     With_do;
     With_finally;
@@ -184,11 +193,14 @@ let rule_groups =
         Elim_co_val;
         Push_co_app;
         Push_co_do;
+        Push_co_fun;
         Push_co_handle;
+        Push_co_let_val;
         Push_co_match;
         Push_co_op;
         Push_co_pair;
         Push_co_rec_fun;
+        Push_co_ret;
         Handler_subsume;
       ] );
     ("sequencing", [ Do_do; Do_let_val; Do_match; Do_op; Do_rec_fun; Do_ret ]);

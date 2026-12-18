@@ -1805,7 +1805,7 @@
     (closed_handler
        {
          value_clause =
-           (fun (_b : string list -> int computation) ->
+           (fun (_x : string list -> int computation) ->
              (closed_handler
                 {
                   value_clause = (fun (_x : int) -> _x :: []);
@@ -1823,7 +1823,7 @@
                       | _ -> fun _ _ -> assert false);
                 }
                 (fun (_x : int list) -> _x))
-               (_b [ "4"; "3"; "*"; "("; "3"; "+"; "3"; ")" ]));
+               (_x [ "4"; "3"; "*"; "("; "3"; "+"; "3"; ")" ]));
          effect_clauses =
            (fun (type a)
              (type b)
@@ -2174,9 +2174,8 @@
   let _queens_one_cps =
    fun (_number_of_queens : int) ->
     let rec _place (_x, _qs) =
-      if _x > _number_of_queens then
-        coer_arrow coer_refl_ty (coer_return coer_refl_ty)
-          (fun (_ : unit -> solution computation) -> _qs)
+      if _x > _number_of_queens then fun (_ : unit -> solution computation) ->
+        Value _qs
       else
         let rec _loop (_possible, _y) =
           if _y < 1 then _possible

@@ -79,11 +79,14 @@ type rule =
       (** A member of a recursive group joins the specialisation of the group *)
   | Push_co_app
   | Push_co_do
+  | Push_co_fun
   | Push_co_handle
+  | Push_co_let_val
   | Push_co_match  (** Not in the paper *)
   | Push_co_op
   | Push_co_pair
   | Push_co_rec_fun
+  | Push_co_ret
   | With_cast
   | With_do
   | With_finally  (** A handler with a [finally] clause becomes a sequence *)

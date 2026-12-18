@@ -316,15 +316,33 @@ let rec curried_call comp =
       | _ -> None)
   | _ -> None
 
+(* The function [λy. let x = e in M] if a computation returns [λy. M] under
+   lets of values [let x = e in ...] and casts of the dirt only. The lets move
+   into the function, which repeats no work in a full call. *)
+let rec returned_lambda (comp : Term.computation) =
+  match comp.term with
+  | Term.Value { term = Term.Lambda abs; _ } -> Some abs
+  | Term.CastComp (comp', { term = tcoer, _; _ })
+    when TyCoercion.is_trivial_ty_coercion tcoer ->
+      returned_lambda comp'
+  | Term.LetVal (e, { term = x, comp'; _ }) ->
+      Option.map
+        (fun (abs : Term.abstraction) ->
+          let y, m = abs.term in
+          Term.abstraction (y, Term.letVal (e, Term.abstraction (x, m))))
+        (returned_lambda comp')
+  | _ -> None
+
 (* The parameters of a curried function [rec f x1. ret λx2. ... ret λxn. M] and
-   its body [M] *)
+   its body [M]. The [ret]s may be under lets and casts; see
+   [returned_lambda]. *)
 let rec curried_params (abs : Term.abstraction) =
   let pat, body = abs.term in
-  match body.term with
-  | Term.Value { term = Term.Lambda abs'; _ } ->
+  match returned_lambda body with
+  | Some abs' ->
       let pats, body' = curried_params abs' in
       (pat :: pats, body')
-  | _ -> ([ pat ], body)
+  | None -> ([ pat ], body)
 
 (* [rec g p1. ret λp2. ... ret λpn. M] *)
 let rec curried_abstraction pats body =
@@ -720,6 +738,22 @@ and cast_expression state expr coer =
       let drty_in, _ = dtcoer1.ty in
       cast_expression state expr'
         (TyCoercion.handlerCoercion (TyCoercion.reflDirty drty_in, dtcoer2))
+  | ( Term.Lambda { term = pat, comp; _ },
+      TyCoercion.ArrowCoercion (tcoer1, dtcoer2) )
+    when Config.fires Push_co_fun ->
+      (* Push-Co-Fun: the function casts its argument and its result *)
+      let comp' = cast_computation state comp dtcoer2 in
+      if TyCoercion.is_trivial_ty_coercion tcoer1 then
+        Term.lambda (Term.abstraction (pat, comp'))
+      else
+        let ty1, _ = tcoer1.ty in
+        let x_pat, x_var = Term.fresh_variable "x" ty1 in
+        Term.lambda
+          (Term.abstraction
+             ( x_pat,
+               beta_reduce state
+                 (Term.abstraction (pat, comp'))
+                 (cast_expression state x_var tcoer1) ))
   | _, _ -> Term.castExp (expr, coer)
 
 and cast_computation state comp coer =
@@ -738,6 +772,17 @@ and cast_computation state comp coer =
       Term.call (eff, expr, cast_abstraction state abs coer)
   | Term.LetRec (defs, comp), _ when Config.fires Push_co_rec_fun ->
       Term.letRec (defs, cast_computation state comp coer)
+  | Term.LetVal (expr, abs), _ when Config.fires Push_co_let_val ->
+      Term.letVal (expr, cast_abstraction state abs coer)
+  | Term.Value expr, (tcoer, dcoer)
+    when (not (TyCoercion.is_trivial_ty_coercion tcoer))
+         && Config.fires Push_co_ret ->
+      (* Push-Co-Ret: the type coercion moves into the value, and only the
+         dirt coercion stays *)
+      let _, ty' = tcoer.ty in
+      cast_computation state
+        (Term.value (cast_expression state expr tcoer))
+        (TyCoercion.bangCoercion (TyCoercion.reflTy ty', dcoer))
   | Term.Match (expr, cases), _ when Config.fires Push_co_match ->
       (* Push-Co-Match, which the paper does not have *)
       let _, drty = coer.ty in
