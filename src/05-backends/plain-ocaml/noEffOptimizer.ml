@@ -125,13 +125,15 @@ let rec sub_leafs subs (n_term : NoEff.n_term) =
   | NoEff.NMatch (trm, lst) ->
       NoEff.NMatch (trm, List.map (fun (p, t) -> (p, sub_leafs subs t)) lst)
 
-(* Name is wrong *)
+(* NoEff-Lift-Fun: a term whose leaves are all functions, such as a [match]
+   whose branches are functions, becomes one function whose body is the term
+   with the bodies of the functions as its leaves *)
 let naive_lambda_lift _state e =
   match get_fun_leafs e with
   | Some leafs -> (
       match leafs with
       | [] -> e
-      | (_, (_, ty, _)) :: _ ->
+      | (_, (_, ty, _)) :: _ when Config.fires Noeff_lift_fun ->
           let v = NoEff.Variable.fresh "x" in
           let p = NoEff.PNVar v in
           let subs =
@@ -142,7 +144,8 @@ let naive_lambda_lift _state e =
                   x)
             |> Assoc.of_list
           in
-          NoEff.NFun (p, ty, sub_leafs subs e))
+          NoEff.NFun (p, ty, sub_leafs subs e)
+      | _ -> e)
   | _ -> e
 
 let rec optimize_ty_coercion state (n_coer : NoEff.n_coercion) =
@@ -174,10 +177,12 @@ and reduce_ty_coercion' _state n_coer =
   match n_coer with
   | NoEff.NCoerArrow (NCoerRefl, NCoerRefl)
   | NoEff.NCoerHandler (NCoerRefl, NCoerRefl)
-  | NCoerComp NCoerRefl ->
+  | NCoerComp NCoerRefl
+    when Config.fires Noeff_coer_refl ->
       NCoerRefl
   | (NoEff.NCoerTuple coers | NoEff.NCoerApply (_, coers))
-    when List.for_all (fun coer -> coer = NoEff.NCoerRefl) coers ->
+    when List.for_all (fun coer -> coer = NoEff.NCoerRefl) coers
+         && Config.fires Noeff_coer_refl ->
       NCoerRefl
   | _ -> n_coer
 
@@ -254,20 +259,26 @@ and beta_reduce state ((pat, trm1) as abs) trm2 =
       (NoEff.pattern_vars pat)
   in
   match (abstraction_inlinability abs, trm2) with
-  | NotPresent, _ -> trm1
-  | Inlinable, _ when is_cheap state trm2 || not (under_function ()) ->
+  | NotPresent, _ when Config.fires Noeff_let_val_unused -> trm1
+  | Inlinable, _
+    when (is_cheap state trm2 || not (under_function ()))
+         && Config.fires Noeff_let_val ->
       inline ()
   (* Inline constants and variables anyway *)
   (* Always inline handlers to optimize them *)
-  | _, (NoEff.NVar _ | NoEff.NConst _ | NoEff.NHandler _) -> inline ()
+  | _, (NoEff.NVar _ | NoEff.NConst _ | NoEff.NHandler _)
+    when Config.fires Noeff_let_val ->
+      inline ()
   | _ -> NoEff.NLet (trm2, abs)
 
 and reduce_term' state (n_term : NoEff.n_term) =
   (* Print.debug "Reducing noeff term: %t" (NoEff.print_term n_term); *)
   match n_term with
-  | NCast (t, (NCoerReturn NCoerRefl as _c)) -> NoEff.NReturn t
-  | NCast (t, NCoerRefl) -> t
-  | NBind (NReturn t, c) -> beta_reduce state c t
+  | NCast (t, (NCoerReturn NCoerRefl as _c)) when Config.fires Noeff_elim_co_ret
+    ->
+      NoEff.NReturn t
+  | NCast (t, NCoerRefl) when Config.fires Noeff_elim_co -> t
+  | NBind (NReturn t, c) when Config.fires Noeff_do_ret -> beta_reduce state c t
   | NLet (e, a) -> beta_reduce state a e
   (* | NFun (p, ty, c) when not (is_fun c) ->
       NoEff.NFun (p, ty, naive_lambda_lift c) *)
@@ -285,11 +296,12 @@ and reduce_term' state (n_term : NoEff.n_term) =
         NApplyTerm
           ( (NVar { variable = k; _ } as k_var),
             NVar { variable = y'; coercions = [] } ) )
-    when y = y' && k <> y ->
-      (* NoEff-Eta *)
+    when y = y' && k <> y && Config.fires Noeff_eta ->
       k_var
-  | NApplyTerm (NFun (p, _, c), t) -> beta_reduce state (p, c) t
-  | NApplyTerm (NLetRec (e, t), t2) -> NLetRec (e, NApplyTerm (t, t2))
+  | NApplyTerm (NFun (p, _, c), t) when Config.fires Noeff_app_fun ->
+      beta_reduce state (p, c) t
+  | NApplyTerm (NLetRec (e, t), t2) when Config.fires Noeff_app_let_rec ->
+      NLetRec (e, NApplyTerm (t, t2))
   | NMatch _ -> naive_lambda_lift state n_term
   | _ -> n_term
 
@@ -346,8 +358,9 @@ let tuple_param_defs (defs : NoEff.n_rec_definitions) used_outside =
       (fun (f, (p, t)) ->
         match (p, t) with
         | NoEff.PNTuple ps, NoEff.NFun _
-          when (not (List.exists (other_uses f) bodies)) && not (used_outside f)
-          ->
+          when (not (List.exists (other_uses f) bodies))
+               && (not (used_outside f))
+               && Config.fires Noeff_tuple_param ->
             Some (f, List.length ps)
         | _ -> None)
       (Assoc.to_list defs)

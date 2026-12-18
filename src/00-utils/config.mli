@@ -66,6 +66,21 @@ type rule =
   | Match_constant  (** A [match] of a known value *)
   | Mutual_recursion_join
       (** A member of a recursive group joins the specialisation of the group *)
+  | Noeff_app_fun
+  | Noeff_app_let_rec  (** An application of a [let rec] goes into its body *)
+  | Noeff_coer_refl  (** A coercion of identities is the identity *)
+  | Noeff_do_ret
+  | Noeff_elim_co
+  | Noeff_elim_co_ret
+      (** A cast to a computation of a value becomes [return] *)
+  | Noeff_eta
+  | Noeff_lift_fun
+      (** A [match] or [let rec] definition whose branches are functions becomes
+          a function *)
+  | Noeff_let_val
+  | Noeff_let_val_unused
+  | Noeff_tuple_param
+      (** A tuple parameter takes the next parameter of the function *)
   | Push_co_app
   | Push_co_do
   | Push_co_handle

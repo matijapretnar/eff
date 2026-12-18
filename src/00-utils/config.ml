@@ -38,6 +38,21 @@ type rule =
   | Match_constant  (** A [match] of a known value *)
   | Mutual_recursion_join
       (** A member of a recursive group joins the specialisation of the group *)
+  | Noeff_app_fun
+  | Noeff_app_let_rec  (** An application of a [let rec] goes into its body *)
+  | Noeff_coer_refl  (** A coercion of identities is the identity *)
+  | Noeff_do_ret
+  | Noeff_elim_co
+  | Noeff_elim_co_ret
+      (** A cast to a computation of a value becomes [return] *)
+  | Noeff_eta
+  | Noeff_lift_fun
+      (** A [match] or [let rec] definition whose branches are functions becomes
+          a function *)
+  | Noeff_let_val
+  | Noeff_let_val_unused
+  | Noeff_tuple_param
+      (** A tuple parameter takes the next parameter of the function *)
   | Push_co_app
   | Push_co_do
   | Push_co_handle
@@ -78,6 +93,17 @@ let rule_name = function
   | Let_val_unused -> "Let-Val-Unused"
   | Match_constant -> "Match-Constant"
   | Mutual_recursion_join -> "Mutual-Recursion-Join"
+  | Noeff_app_fun -> "NoEff-App-Fun"
+  | Noeff_app_let_rec -> "NoEff-App-Let-Rec"
+  | Noeff_coer_refl -> "NoEff-Coer-Refl"
+  | Noeff_do_ret -> "NoEff-Do-Ret"
+  | Noeff_elim_co -> "NoEff-Elim-Co"
+  | Noeff_elim_co_ret -> "NoEff-Elim-Co-Ret"
+  | Noeff_eta -> "NoEff-Eta"
+  | Noeff_lift_fun -> "NoEff-Lift-Fun"
+  | Noeff_let_val -> "NoEff-Let-Val"
+  | Noeff_let_val_unused -> "NoEff-Let-Val-Unused"
+  | Noeff_tuple_param -> "NoEff-Tuple-Param"
   | Push_co_app -> "Push-Co-App"
   | Push_co_do -> "Push-Co-Do"
   | Push_co_handle -> "Push-Co-Handle"
@@ -116,6 +142,17 @@ let rules =
     Let_val_unused;
     Match_constant;
     Mutual_recursion_join;
+    Noeff_app_fun;
+    Noeff_app_let_rec;
+    Noeff_coer_refl;
+    Noeff_do_ret;
+    Noeff_elim_co;
+    Noeff_elim_co_ret;
+    Noeff_eta;
+    Noeff_lift_fun;
+    Noeff_let_val;
+    Noeff_let_val_unused;
+    Noeff_tuple_param;
     Push_co_app;
     Push_co_do;
     Push_co_handle;
@@ -181,6 +218,20 @@ let rule_groups =
     ("varying", [ With_rec_fun_varying ]);
     ("mutual-recursion", [ Mutual_recursion_join ]);
     ("with-let-fun", [ With_let_fun; With_let_fun_call ]);
+    ( "noeff",
+      [
+        Noeff_app_fun;
+        Noeff_app_let_rec;
+        Noeff_coer_refl;
+        Noeff_do_ret;
+        Noeff_elim_co;
+        Noeff_elim_co_ret;
+        Noeff_eta;
+        Noeff_lift_fun;
+        Noeff_let_val;
+        Noeff_let_val_unused;
+        Noeff_tuple_param;
+      ] );
     ( "specialisation",
       [
         With_rec_fun_fixed;
