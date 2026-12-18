@@ -316,6 +316,21 @@ let rec curried_call comp =
       | _ -> None)
   | _ -> None
 
+(* The sequence [do b <- c1 in do r <- c2 in K] as [do r <- c in K], where
+   [c = do b <- c1 in c2], if [c] is a curried call, and so on while the
+   next computation takes the call further. With-Do then keeps the whole call
+   under the handler. This is correct because sequencing is associative. *)
+let rec whole_curried_call c1 (abs : Term.abstraction) =
+  match abs.term with
+  | ({ term = Term.PVar b; _ } as b_pat), { term = Term.Bind (c2, abs2); _ } ->
+      let c = Term.bind (c1, Term.abstraction (b_pat, c2)) in
+      if
+        curried_call c <> None
+        && Term.does_not_occur b (Term.free_vars_abs abs2)
+      then whole_curried_call c abs2
+      else (c1, abs)
+  | _ -> (c1, abs)
+
 (* The function [λy. let x = e in M] if a computation returns [λy. M] under
    lets of values [let x = e in ...] and casts of the dirt only. The lets move
    into the function, which repeats no work in a full call. *)
@@ -529,6 +544,57 @@ let top_definition state x =
               Some (TopRec definition)
           | _ -> None)
         !(state.specialisations)
+
+(* The number of curried parameters of a known function [x] *)
+let curried_arity state x =
+  let arity abs = List.length (fst (curried_params abs)) in
+  match Assoc.lookup x state.rec_functions with
+  | Some abs -> Some (arity abs)
+  | None -> (
+      match top_definition state x with
+      | Some (TopRec abs) | Some (TopValue { term = Term.Lambda abs; _ }) ->
+          Some (arity abs)
+      | _ -> None)
+
+(* Whether [comp] starts with a call of [b], possibly curried *)
+let rec starts_with_call_of b (comp : Term.computation) =
+  match (strip_casts_comp comp).term with
+  | Term.Apply (e, _) -> (
+      match (strip_casts_expr e).term with
+      | Term.Var { variable; _ } -> variable = b
+      | _ -> false)
+  | Term.Bind (c, _) -> starts_with_call_of b c
+  | _ -> false
+
+(* Do-Partial-App: in [do b <- f v in N], where [f] is a known curried
+   function of more than one parameter, [f v] only returns a function, which
+   takes no work and has no effects. So [b] can be [fun y -> f v y], and then
+   App-Fun turns each [b w] in [N] into the full call [f v w], which the
+   handler rules recognise. Without this, the elaboration of [f v (e)] puts
+   the computation of [e] between [f v] and its application, and a handler
+   that reaches the call sees only [b w]. A cast on [f v] stays: it gives
+   [f v] the dirt of the function that it returns. The rule does not apply if
+   [N] already starts with a call of [b], so that it does not apply again to
+   its own result. The result is the function for [b]. *)
+let partial_application state (comp : Term.computation)
+    (bind : Term.abstraction) =
+  let pat, body = bind.term in
+  match ((strip_casts_comp comp).term, pat.term, (fst comp.ty).term) with
+  | ( Term.Apply ({ term = Term.Var { variable = f; _ }; _ }, _),
+      Term.PVar b,
+      Type.Arrow (ty_y, (_, drt)) )
+    when (match curried_arity state f with Some n -> n > 1 | None -> false)
+         && Type.equal_dirt drt (snd comp.ty)
+         && not (starts_with_call_of b body) ->
+      let y_pat, y_var = Term.fresh_variable "y" ty_y in
+      let b_pat, b_var = Term.fresh_variable "b" (fst comp.ty) in
+      Some
+        (Term.lambda
+           (Term.abstraction
+              ( y_pat,
+                Term.bind
+                  (comp, Term.abstraction (b_pat, Term.apply (b_var, y_var))) )))
+  | _ -> None
 
 (* The newest specialisation of the top-level [x] at [instantiation] that is
    being built for a handler with the operation clauses of [hnd], if a handled
@@ -827,7 +893,10 @@ and bind_computation state comp bind =
   | _ -> (
       match extract_cast_value comp with
       | Some expr when Config.fires Do_ret -> beta_reduce state bind expr
-      | _ -> Term.bind (comp, bind))
+      | _ -> (
+          match do_partial_app state comp bind with
+          | Some comp' -> comp'
+          | None -> Term.bind (comp, bind)))
 
 and bind_abstraction state { term = pat, comp; _ } bind =
   Term.abstraction (pat, bind_computation state comp bind)
@@ -997,13 +1066,29 @@ and handle_other state hnd comp =
       | None when Config.fires With_op_fwd ->
           Term.call (eff, expr, handle_abstraction state hnd abs)
       | _ -> Term.handle (Term.handler hnd, comp))
-  | Bind (comp, abs) when Config.fires With_do ->
-      let hnd' =
-        Term.handler_with_new_value_clause hnd
-          (handle_abstraction state hnd abs)
-      in
-      handle_computation state hnd' comp
+  | Bind (comp1, abs) -> (
+      (* Do-Partial-App comes before With-Do, which would move the partial
+         application out of the handler and leave a handled call [b w] of an
+         unknown [b]. For the same reason, With-Do takes a whole curried call
+         as the first computation; see [whole_curried_call]. *)
+      match do_partial_app state comp1 abs with
+      | Some comp' -> handle_computation state hnd comp'
+      | None when Config.fires With_do ->
+          let comp1, abs = whole_curried_call comp1 abs in
+          let hnd' =
+            Term.handler_with_new_value_clause hnd
+              (handle_abstraction state hnd abs)
+          in
+          handle_computation state hnd' comp1
+      | None -> Term.handle (Term.handler hnd, comp))
   | _ -> Term.handle (Term.handler hnd, comp)
+
+(* Do-Partial-App; see [partial_application] *)
+and do_partial_app state comp bind =
+  match partial_application state comp bind with
+  | Some fn when Config.fires Do_partial_app ->
+      Term.beta_reduce bind fn |> Option.map (optimize_computation state)
+  | _ -> None
 
 and handle_abstraction state hnd { term = p, c; _ } =
   Term.abstraction (p, handle_computation state hnd c)

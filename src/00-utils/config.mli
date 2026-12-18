@@ -53,6 +53,7 @@ type rule =
   | Do_let_val  (** A sequence into a [let] *)
   | Do_match  (** A sequence into a [match] *)
   | Do_op
+  | Do_partial_app
   | Do_rec_fun
   | Do_ret
   | Elim_co_comp

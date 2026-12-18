@@ -190,7 +190,7 @@
           (coer_arrow coer_refl_ty (coer_return coer_refl_ty))
           (coer_arrow coer_refl_ty force_unsafe)
           _forall
-          (_no_attack (_x, _y))
+          (fun (_y : int * int) -> _no_attack (_x, _y) _y)
           _qs)
       _l
   
@@ -224,7 +224,7 @@
                  (coer_arrow coer_refl_ty (coer_return coer_refl_ty))
                  (coer_arrow coer_refl_ty force_unsafe)
                  _forall
-                 (_no_attack (_x, _y))
+                 (fun (_y : int * int) -> _no_attack (_x, _y) _y)
                  _qs)
              ____l)
     in
@@ -1800,48 +1800,217 @@
   let _handled_expr, _handled_term, _handled_factor =
     (_handled_expr, _handled_term, _handled_factor)
   
+  let rec _handled_many1 _x
+      (_k : string list -> (string list -> int computation) computation) =
+    let rec _checkNums _x =
+      begin match _x with
+      | [] -> []
+      | _x :: _xs ->
+          let _k =
+           fun (_y : bool) ->
+            if _y then
+              if _x = "4" then
+                let _k =
+                 fun (_y : bool) ->
+                  if _y then
+                    (closed_handler
+                       {
+                         value_clause =
+                           (fun (_b : string list -> int computation) ->
+                             (closed_handler
+                                {
+                                  value_clause = (fun (_x : int) -> _x :: []);
+                                  effect_clauses =
+                                    (fun (type a)
+                                      (type b)
+                                      (eff : (a, b) eff_internal_effect)
+                                      :
+                                      (a -> (b -> _) -> _)
+                                    ->
+                                      match eff with
+                                      | Decide ->
+                                          fun (_ : unit) _k ->
+                                            _op (* @ *) (_k true) (_k false)
+                                      | Fail -> fun (_ : unit) _ -> []
+                                      | _ -> fun _ _ -> assert false);
+                                }
+                                (fun (_x : int list) -> _x))
+                               (_b [ "3"; "*"; "("; "3"; "+"; "3"; ")" ]));
+                         effect_clauses =
+                           (fun (type a)
+                             (type b)
+                             (eff : (a, b) eff_internal_effect)
+                             :
+                             (a -> (b -> _) -> _)
+                           ->
+                             match eff with
+                             | Decide ->
+                                 fun (_ : unit) _k ->
+                                   _op (* @ *) (_k true) (_k false)
+                             | Fail -> fun (_ : unit) _ -> []
+                             | _ -> fun _ _ -> assert false);
+                       }
+                       (fun (_x : int list) -> _x))
+                      (_handled_many1 () (fun (_xs : string list) ->
+                           _k (_op (* @ *) ("4" :: []) _xs)))
+                  else
+                    (closed_handler
+                       {
+                         value_clause =
+                           (fun (_b : string list -> int computation) ->
+                             (closed_handler
+                                {
+                                  value_clause = (fun (_x : int) -> _x :: []);
+                                  effect_clauses =
+                                    (fun (type a)
+                                      (type b)
+                                      (eff : (a, b) eff_internal_effect)
+                                      :
+                                      (a -> (b -> _) -> _)
+                                    ->
+                                      match eff with
+                                      | Decide ->
+                                          fun (_ : unit) _k ->
+                                            _op (* @ *) (_k true) (_k false)
+                                      | Fail -> fun (_ : unit) _ -> []
+                                      | _ -> fun _ _ -> assert false);
+                                }
+                                (fun (_x : int list) -> _x))
+                               (_b [ "3"; "*"; "("; "3"; "+"; "3"; ")" ]));
+                         effect_clauses =
+                           (fun (type a)
+                             (type b)
+                             (eff : (a, b) eff_internal_effect)
+                             :
+                             (a -> (b -> _) -> _)
+                           ->
+                             match eff with
+                             | Decide ->
+                                 fun (_ : unit) _k ->
+                                   _op (* @ *) (_k true) (_k false)
+                             | Fail -> fun (_ : unit) _ -> []
+                             | _ -> fun _ _ -> assert false);
+                       }
+                       (fun (_x : int list) -> _x))
+                      (_k (_op (* @ *) ("4" :: []) []))
+                in
+                _op (* @ *) (_k true) (_k false)
+              else []
+            else _checkNums _xs
+          in
+          _op (* @ *) (_k true) (_k false)
+      end
+    in
+    _checkNums [ "0"; "1"; "2"; "3"; "4"; "5"; "6"; "7"; "8"; "9" ]
+  
+  let _handled_many1 = _handled_many1
+  
+  let rec _handled_expr _x
+      (_k : int -> (string list -> int computation) computation) =
+    let _k =
+     fun (_y : bool) ->
+      if _y then
+        _handled_term () (fun (_i : int) ->
+            Value
+              (fun (_s : string list) ->
+                begin match _s with
+                | [] -> _fail ()
+                | _x :: _xs ->
+                    if "+" = _x then
+                      _handled_expr () (fun (_j : int) -> _k (_i + _j))
+                      >>= fun _b -> _b _xs
+                    else _fail ()
+                end))
+      else _handled_term () _k
+    in
+    _op (* @ *) (_k true) (_k false)
+  
+  and _handled_term _x (_k : int -> (string list -> int computation) computation)
+      =
+    let _k =
+     fun (_y : bool) ->
+      if _y then
+        _handled_factor () (fun (_i : int) ->
+            Value
+              (fun (_s : string list) ->
+                begin match _s with
+                | [] -> _fail ()
+                | _x :: _xs ->
+                    if "*" = _x then
+                      _handled_term () (fun (_j : int) -> _k (_i * _j))
+                      >>= fun _b -> _b _xs
+                    else _fail ()
+                end))
+      else _handled_factor () _k
+    in
+    _op (* @ *) (_k true) (_k false)
+  
+  and _handled_factor _x
+      (_k : int -> (string list -> int computation) computation) =
+    let _k =
+     fun (_y : bool) ->
+      if _y then
+        _handled_many1 () (fun (_i : string list) ->
+            _parseNum (_i, 0) >>= fun _y -> _k _y)
+      else if "(" = "4" then
+        (closed_handler
+           {
+             value_clause =
+               (fun (_b : string list -> int computation) ->
+                 (closed_handler
+                    {
+                      value_clause = (fun (_x : int) -> _x :: []);
+                      effect_clauses =
+                        (fun (type a)
+                          (type b)
+                          (eff : (a, b) eff_internal_effect)
+                          :
+                          (a -> (b -> _) -> _)
+                        ->
+                          match eff with
+                          | Decide ->
+                              fun (_ : unit) _k ->
+                                _op (* @ *) (_k true) (_k false)
+                          | Fail -> fun (_ : unit) _ -> []
+                          | _ -> fun _ _ -> assert false);
+                    }
+                    (fun (_x : int list) -> _x))
+                   (_b [ "3"; "*"; "("; "3"; "+"; "3"; ")" ]));
+             effect_clauses =
+               (fun (type a)
+                 (type b)
+                 (eff : (a, b) eff_internal_effect)
+                 :
+                 (a -> (b -> _) -> _)
+               ->
+                 match eff with
+                 | Decide -> fun (_ : unit) _k -> _op (* @ *) (_k true) (_k false)
+                 | Fail -> fun (_ : unit) _ -> []
+                 | _ -> fun _ _ -> assert false);
+           }
+           (fun (_x : int list) -> _x))
+          (_handled_expr () (fun (_j : int) ->
+               Value
+                 (fun (_s : string list) ->
+                   begin match _s with
+                   | [] -> _fail ()
+                   | _x :: _xs ->
+                       if ")" = _x then _k _j >>= fun _b -> _b _xs else _fail ()
+                   end)))
+      else []
+    in
+    _op (* @ *) (_k true) (_k false)
+  
+  let _handled_expr, _handled_term, _handled_factor =
+    (_handled_expr, _handled_term, _handled_factor)
+  
   let _parseTest =
    fun (() : unit) ->
-    (closed_handler
-       {
-         value_clause =
-           (fun (_x : string list -> int computation) ->
-             (closed_handler
-                {
-                  value_clause = (fun (_x : int) -> _x :: []);
-                  effect_clauses =
-                    (fun (type a)
-                      (type b)
-                      (eff : (a, b) eff_internal_effect)
-                      :
-                      (a -> (b -> _) -> _)
-                    ->
-                      match eff with
-                      | Decide ->
-                          fun (_ : unit) _k -> _op (* @ *) (_k true) (_k false)
-                      | Fail -> fun (_ : unit) _ -> []
-                      | _ -> fun _ _ -> assert false);
-                }
-                (fun (_x : int list) -> _x))
-               (_x [ "4"; "3"; "*"; "("; "3"; "+"; "3"; ")" ]));
-         effect_clauses =
-           (fun (type a)
-             (type b)
-             (eff : (a, b) eff_internal_effect)
-             :
-             (a -> (b -> _) -> _)
-           ->
-             match eff with
-             | Decide -> fun (_ : unit) _k -> _op (* @ *) (_k true) (_k false)
-             | Fail -> fun (_ : unit) _ -> []
-             | _ -> fun _ _ -> assert false);
-       }
-       (fun (_x : int list) -> _x))
-      (_handled_expr () (fun (_x : int) ->
-           Value
-             (fun (_s : string list) ->
-               begin match _s with [] -> Value _x | _ -> _fail ()
-               end)))
+    _handled_expr () (fun (_x : int) ->
+        Value
+          (fun (_s : string list) ->
+            begin match _s with [] -> Value _x | _ -> _fail ()
+            end))
   
   let parseTest = _parseTest
   let _x = _parseTest ()
@@ -3243,8 +3412,7 @@
             else _explore _right (fun (_b : int) -> _k (_x - (3 * _b))) _k
           in
           _k true (fun (_b : intlist) ->
-              let _b = _op (* @ *) _b in
-              _k false (fun (_b : intlist) -> _k (_b _b)))
+              _k false (fun (_b : intlist) -> _k (_op (* @ *) _b _b)))
       end
     in
     _maxl 0
@@ -3308,8 +3476,7 @@
                 else _explore _right (fun (_b : int) -> _k (_x - (3 * _b))) _k
               in
               _k true (fun (_b : intlist) ->
-                  let _b = _op (* @ *) _b in
-                  _k false (fun (_b : intlist) -> _k (_b _b)))
+                  _k false (fun (_b : intlist) -> _k (_op (* @ *) _b _b)))
           end
         in
         _looper (_x - 1)
@@ -3361,8 +3528,7 @@
           in
           _k true
             (fun (_b : intlist) ->
-              let _b = _op (* @ *) _b in
-              _k false (fun (_b : intlist) -> _k (_b _b)))
+              _k false (fun (_b : intlist) -> _k (_op (* @ *) _b _b)))
             (_x * _x)
       end
     in
@@ -3414,8 +3580,7 @@
               in
               _k true
                 (fun (_b : intlist) ->
-                  let _b = _op (* @ *) _b in
-                  _k false (fun (_b : intlist) -> _k (_b _b)))
+                  _k false (fun (_b : intlist) -> _k (_op (* @ *) _b _b)))
                 (_x * _x)
           end
         in
@@ -3556,7 +3721,6 @@
     let rec _loop _x =
       if _x = 0 then fun (_s : int) -> _s
       else
-        let _b = _maxl 0 in
         let rec _explore _x (_k : int -> intlist computation)
             (_k : intlist -> int -> int) =
           begin match _x with
@@ -3594,14 +3758,13 @@
                     (abs (_x - (503 * _v) + 37) mod 1009)
               in
               _k true (fun (_b : intlist) ->
-                  let _b = _op (* @ *) _b in
-                  _k false (fun (_b : intlist) -> _k (_b _b)))
+                  _k false (fun (_b : intlist) -> _k (_op (* @ *) _b _b)))
           end
         in
         _explore _tree
           (fun (_x : int) -> Value (Cons (_x, Nil)))
           (fun (_b : intlist) ->
-            let _b = _b _b in
+            let _b = _maxl 0 _b in
             fun (_ : int) -> _loop (_x - 1) _b)
     in
     _loop 10 0

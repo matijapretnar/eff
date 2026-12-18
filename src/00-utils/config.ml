@@ -25,6 +25,7 @@ type rule =
   | Do_let_val  (** A sequence into a [let] *)
   | Do_match  (** A sequence into a [match] *)
   | Do_op
+  | Do_partial_app
   | Do_rec_fun
   | Do_ret
   | Elim_co_comp
@@ -87,6 +88,7 @@ let rule_name = function
   | Do_let_val -> "Do-Let-Val"
   | Do_match -> "Do-Match"
   | Do_op -> "Do-Op"
+  | Do_partial_app -> "Do-Partial-App"
   | Do_rec_fun -> "Do-Rec-Fun"
   | Do_ret -> "Do-Ret"
   | Elim_co_comp -> "Elim-Co-Comp"
@@ -139,6 +141,7 @@ let rules =
     Do_let_val;
     Do_match;
     Do_op;
+    Do_partial_app;
     Do_rec_fun;
     Do_ret;
     Elim_co_comp;
@@ -203,7 +206,9 @@ let rule_groups =
         Push_co_ret;
         Handler_subsume;
       ] );
-    ("sequencing", [ Do_do; Do_let_val; Do_match; Do_op; Do_rec_fun; Do_ret ]);
+    ( "sequencing",
+      [ Do_do; Do_let_val; Do_match; Do_op; Do_partial_app; Do_rec_fun; Do_ret ]
+    );
     ( "reduction",
       [
         App_fun;
