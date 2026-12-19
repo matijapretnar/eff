@@ -68,6 +68,11 @@ module Backend : Language.Backend.S = struct
       optimize_term state
       @@ TranslateExEff2NoEff.elab_computation translate_exeff_config c
     in
+    (* A computation with no operations is translated to a value, and the
+       top-level handler takes a computation *)
+    let c' =
+      if Language.Dirt.is_empty (snd c.ty) then SyntaxNoEff.NReturn c' else c'
+    in
     {
       state with
       prog =
@@ -138,8 +143,8 @@ module Backend : Language.Backend.S = struct
       }
     in
     let ppf = !Config.output_formatter in
-    let direct = TranslateNoEff2Ocaml.direct () in
-    if direct then Format.fprintf ppf "%s@." OcamlHandlersHeaderSource.source
+    if !Config.backend = Config.Handlers then
+      Format.fprintf ppf "%s@." OcamlHandlersHeaderSource.source
     else if !Config.include_header_open then
       Format.fprintf ppf "open OcamlHeader;;";
     List.iter
@@ -148,18 +153,22 @@ module Backend : Language.Backend.S = struct
         Format.fprintf ppf "(* primitive effect *) %t\n"
           (TranslateNoEff2Ocaml.pp_def_effect eff'))
       (List.rev state.primitive_effects);
-    if direct then (
-      (* The handler around each top-level computation, which runs the
-         primitive operations *)
-      Format.fprintf ppf "let _ocaml_tophandler c =@.  match c () with@.";
-      List.iter
-        (fun ((eff : Term.eff), prim) ->
-          let x, k, body = Primitives.top_level_handler_source prim in
-          Format.fprintf ppf "  | effect %t %s, %s -> %s@."
-            (Language.Effect.print eff.term)
-            x k body)
-        (List.rev state.primitive_effects);
-      Format.fprintf ppf "  | x -> x@.;;@.");
+    (* The handler around each top-level computation, which runs the primitive
+       operations *)
+    Format.fprintf ppf
+      "let _top_handler c =@.  closed_handler@.    { value_clause = (fun x -> \
+       x);@.      effect_clauses = (fun (type c) (op : c Effect.t) (k : (c, _) \
+       continuation) ->@.        match op with@.";
+    List.iter
+      (fun ((eff : Term.eff), prim) ->
+        let x, body = Primitives.top_level_handler_source prim in
+        Format.fprintf ppf "        | %t %s -> %s@."
+          (Language.Effect.print eff.term)
+          x body)
+      (List.rev state.primitive_effects);
+    Format.fprintf ppf
+      "        | _ -> failwith \"Unhandled operation\") }@.    (fun x -> x) \
+       c@.;;@.";
     List.iter
       (fun cmd ->
         Format.fprintf !Config.output_formatter "%t\n"

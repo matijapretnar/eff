@@ -1,53 +1,59 @@
+(* The runtime of the code that Eff generates for plain OCaml. The generated
+   code uses only the names below, so another runtime, such as the one in
+   [ocamlHandlersHeader.ml], can give them a different representation. Here, a
+   computation is a tree of operation calls (the free monad). *)
+
 type empty
-type ('eff_arg, 'eff_res) eff_internal_effect = ..
+
+(* Operations are constructors of an extensible type, as for OCaml 5 effects.
+   The type has the same name as the type of OCaml 5, so the generated code is
+   the same for both runtimes. *)
+module Effect = struct
+  type _ t = ..
+end
 
 type 'a computation =
   | Value : 'a -> 'a computation
-  | Call :
-      ('eff_arg, 'eff_res) eff_internal_effect
-      * 'eff_arg
-      * ('eff_res -> 'a computation)
-      -> 'a computation
+  | Call : 'b Effect.t * ('b -> 'a computation) -> 'a computation
 
-type ('eff_arg, 'eff_res, 'b) effect_clauses =
-  ('eff_arg, 'eff_res) eff_internal_effect -> 'eff_arg -> ('eff_res -> 'b) -> 'b
+let[@inline] value x = Value x
+let[@inline] call op k = Call (op, k)
+
+let rec ( >>= ) (c : 'a computation) (f : 'a -> 'b computation) =
+  match c with Value x -> f x | Call (op, k) -> Call (op, fun y -> k y >>= f)
+
+(* An effect clause gets the operation and its continuation. It resumes the
+   continuation with [resume], or with [resume_copy] if it may resume it more
+   than once, and it passes an operation that it does not handle to [forward].
+   Here, a continuation is a function, so [resume] and [resume_copy] are the
+   same. *)
+type ('a, 'b) continuation = 'a -> 'b
+
+let[@inline] resume k y = k y
+let[@inline] resume_copy k y = k y
+let[@inline] forward op k = Call (op, k)
 
 type ('a, 'b) handler_clauses = {
   value_clause : 'a -> 'b;
-  effect_clauses : 'eff_arg 'eff_res. ('eff_arg, 'eff_res, 'b) effect_clauses;
+  effect_clauses : 'c. 'c Effect.t -> ('c, 'b) continuation -> 'b;
 }
 
-let rec ( >>= ) (c : 'a computation) (f : 'a -> 'b computation) =
-  match c with
-  | Value x -> f x
-  | Call (eff, arg, k) -> Call (eff, arg, fun y -> k y >>= f)
+let rec handle h = function
+  | Value x -> h.value_clause x
+  | Call (op, k) -> h.effect_clauses op (fun y -> handle h (k y))
 
-let handler (h : ('a, 'b computation) handler_clauses)
-    (finally_clause : 'b -> 'c) : 'a computation -> 'c =
-  let rec handler = function
-    | Value x -> h.value_clause x
-    | Call (eff, arg, k) ->
-        let clause = h.effect_clauses eff in
-        clause arg (fun y -> handler (k y))
-  in
-  fun comp -> handler comp >>= finally_clause
+(* A handler takes its computation as a thunk, so that a runtime in direct
+   style can install the handler before the computation runs. *)
+let handler h finally_clause comp = handle h (comp ()) >>= finally_clause
 
 (* A handler with no forwarding case: its clauses return any type. *)
-let closed_handler (h : ('a, 'b) handler_clauses) (finally_clause : 'b -> 'c) :
-    'a computation -> 'c =
-  let rec handler = function
-    | Value x -> h.value_clause x
-    | Call (eff, arg, k) ->
-        let clause = h.effect_clauses eff in
-        clause arg (fun y -> handler (k y))
-  in
-  fun comp -> finally_clause (handler comp)
+let closed_handler h finally_clause comp = finally_clause (handle h (comp ()))
 
 let rec lift (f : 'a -> 'b) : 'a computation -> 'b computation = function
   | Value x -> Value (f x)
-  | Call (eff, arg, k) -> Call (eff, arg, fun y -> lift f (k y))
+  | Call (op, k) -> Call (op, fun y -> lift f (k y))
 
-let run = function Value x -> x | Call (_, _, _) -> failwith "Uncaught effect"
+let run = function Value x -> x | Call (_, _) -> failwith "Uncaught effect"
 
 let ( ** ) =
   let rec pow a =
@@ -70,17 +76,17 @@ let coer_refl_ty term = term
 let rec coer_computation coer comp =
   match comp with
   | Value t -> Value (coer t)
-  | Call (eff, arg, k) -> Call (eff, arg, fun x -> coer_computation coer (k x))
+  | Call (op, k) -> Call (op, fun x -> coer_computation coer (k x))
 
 let coer_return coer term = Value (coer term)
 
 let coer_unsafe coer = function
   | Value v -> coer v
-  | Call (_eff, _arg, _k) -> failwith "Unsafe coercion"
+  | Call (_, _) -> failwith "Unsafe coercion"
 
 let force_unsafe = function
   | Value v -> v
-  | Call (_eff, _arg, _k) -> failwith "Unsafe value force"
+  | Call (_, _) -> failwith "Unsafe value force"
 
 (* Manual tuple coercions, one way to do this a bit better is to use GADT and map over them *)
 
@@ -94,15 +100,15 @@ let coer_tuple_5 (c1, c2, c3, c4, c5) (a1, a2, a3, a4, a5) =
 (* This should be enough *)
 
 let coer_arrow coer1 coer2 f x = coer2 (f (coer1 x))
-let coer_handler coer1 coer2 h x = coer2 (h (coer1 x))
-let coer_hand_to_fun coer1 coer2 h x = coer2 (h (Value (coer1 x)))
+let coer_handler coer1 coer2 h c = coer2 (h (fun () -> coer1 (c ())))
+let coer_hand_to_fun coer1 coer2 h x = coer2 (h (fun () -> Value (coer1 x)))
 
 (* As in the paper, undefined on an operation call: the function it coerces
    handles no operations. *)
-let coer_fun_to_hand coer1 coer2 f comp =
-  match comp with
+let coer_fun_to_hand coer1 coer2 f c =
+  match c () with
   | Value t -> coer2 (f (coer1 t))
-  | Call (_eff, _arg, _k) -> failwith "Unsafe coercion"
+  | Call (_, _) -> failwith "Unsafe coercion"
 
 let coer_list coer = List.map coer
 let coer_option coer = Option.map coer

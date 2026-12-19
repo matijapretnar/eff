@@ -54,8 +54,8 @@
   ======================================================================
   codegen/is_relatively_pure.eff
   ----------------------------------------------------------------------
-  Fatal error: exception Stdlib.Effect.Unhandled(Generated.Op1(1))
-  Fatal error: exception Stdlib.Effect.Unhandled(Generated.Op1(1))
+  Fatal error: exception Failure("Unhandled operation")
+  Fatal error: exception Failure("Unhandled operation")
   ======================================================================
   codegen/lambda_lift_cast.eff
   ----------------------------------------------------------------------

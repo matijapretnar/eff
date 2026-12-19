@@ -10,8 +10,8 @@ type state = {
     (Language.Term.Variable.t, Language.Primitives.primitive_value) Assoc.t;
   optimization_config : optimization_config;
   clone_continuations : bool;
-      (** In direct style, whether a handler resumes a copy of its continuation.
-          See [resumes_at_most_once]. *)
+      (** Whether a handler resumes a copy of its continuation. See
+          [resumes_at_most_once]. *)
 }
 
 let initial_state optimization_config =
@@ -30,19 +30,21 @@ let add_primitive_values state primitive_values =
 
 let print = Format.fprintf
 
-(* For OCaml 5 handlers, the same NoEff is printed in direct style: a
-   computation performs its operations as OCaml effects, so it has the type of
-   its result, and a handler is a function that takes its computation as a
-   thunk. The runtime is [ocamlHeader/ocamlHandlersHeader.ml]. *)
-let direct () = !Config.backend = Config.Handlers
+(* The printed code uses only the names that a runtime defines: the type
+   [computation], [value], [call], [>>=], [handler], [closed_handler], the
+   type [continuation], [resume], [resume_copy], [forward] and the coercions.
+   The runtime for plain OCaml is [ocamlHeader/ocamlHeader.ml], and the runtime
+   for OCaml 5 handlers is [ocamlHeader/ocamlHandlersHeader.ml]. For OCaml 5
+   handlers, the handlers of the program are printed in the syntax of OCaml 5
+   instead, because it is faster (see [NHandler] in [pp_term]). *)
 
 (* Eff's continuations may be resumed more than once, but an OCaml
-   continuation may be resumed only once, so a direct-style handler may need to
-   resume a copy. A copy takes time proportional to the size of the
-   continuation: in handler_sieve, with one handler for each prime, this made
-   the program six times slower. If each handler clause of the program resumes
-   its continuation at most once, no code runs more than once, so no
-   continuation is resumed twice, and the handlers need no copies. *)
+   continuation may be resumed only once, so a runtime with OCaml 5 handlers
+   may need to resume a copy. A copy takes time proportional to the size of
+   the continuation: in handler_sieve, with one handler for each prime, this
+   made the program six times slower. If each handler clause of the program
+   resumes its continuation at most once, no code runs more than once, so no
+   continuation is resumed twice, and the handlers resume no copies. *)
 
 (* An upper bound on how many times [t] resumes [k] when [t] runs once: 0, 1,
    or 2 for two or more. A use of [k] other than an application, and a use
@@ -159,11 +161,9 @@ let rec pp_type noeff_ty ppf =
   | NTyBasic t -> print ppf "%t" (Const.print_ty t)
   | NTyArrow (ty1, ty2) ->
       print ppf "@[<h>(%t ->@ %t)@]" (pp_type ty1) (pp_type ty2)
-  | NTyHandler (ty1, ty2) when direct () ->
-      print ppf "@[<h>((unit -> %t) ->@ %t)@]" (pp_type ty1) (pp_type ty2)
   | NTyHandler (ty1, ty2) ->
-      print ppf "@[<h>(%t computation ->@ %t)@]" (pp_type ty1) (pp_type ty2)
-  | NTyComp ty when direct () -> pp_type ty ppf
+      print ppf "@[<h>((unit -> %t computation) ->@ %t)@]" (pp_type ty1)
+        (pp_type ty2)
   | NTyComp ty -> print ppf "%t computation" (pp_type ty)
 
 let rec pp_pattern ?(safe = true) state pat ppf =
@@ -282,12 +282,15 @@ let rec pp_term ?max_level ?(top_level = false) state noEff_term ppf =
       print ~at_level:1 "@[<hov 2>%t @,%t@]"
         (pp_coercion ~max_level:1 c)
         (pp_term state ~max_level:0 t)
-  | NReturn t when direct () -> pp_term state ?max_level t ppf
-  | NReturn t -> print ~at_level:1 "Value %t" (pp_term state ~max_level:0 t)
-  | NHandler { effect_clauses; return_clause; finally_clause; _ } when direct ()
-    ->
-      (* OCaml forwards the operations that the handler does not handle, so
-         a forwarding and a closed handler are the same. *)
+  | NReturn t -> print ~at_level:1 "value %t" (pp_term state ~max_level:0 t)
+  | NHandler { effect_clauses; return_clause; finally_clause; _ }
+    when !Config.backend = Config.Handlers ->
+      (* OCaml compiles [match ... with effect] so that a handled operation
+         allocates no option and no closure. [Effect.Deep.match_with], which a
+         runtime would have to use, allocates both: in handler_sieve, the
+         program took 13% longer. OCaml forwards the operations that the
+         handler does not handle, so a forwarding and a closed handler are the
+         same. *)
       let c = Variable.fresh "c" in
       print ~at_level:2
         "@[<hv 2>fun %t ->@ (fun %t) @[<hv>(match %t () with@ | %t%t)@]@]"
@@ -295,7 +298,7 @@ let rec pp_term ?max_level ?(top_level = false) state noEff_term ppf =
         (pp_abs_with_ty state finally_clause)
         (pp_variable state c)
         (pp_abs_with_ty state return_clause)
-        (pp_direct_effect_cls state effect_clauses)
+        (pp_native_effect_cls state effect_clauses)
   | NHandler { forwarding; effect_clauses; return_clause; finally_clause } ->
       let handler = if forwarding then "handler" else "closed_handler" in
       (* Top level handlers need to be printed in a fully applied form,
@@ -357,31 +360,18 @@ let rec pp_term ?max_level ?(top_level = false) state noEff_term ppf =
       print ~at_level:2 "@[<hv>begin match %t with @, %t end @]"
         (pp_term state t)
         (pp_sequence "@, | " (pp_abs state) cases)
-  | NCall (e, t, (p, ty, t')) when direct () ->
-      print ~at_level:2
-        "@[<hv>@[<hv>let (%t : %t) = Effect.perform (%t %t) in@] @,%t@]"
-        (pp_pattern state p) (pp_type ty) (pp_effect e)
-        (pp_term state ~max_level:0 t)
-        (pp_term state t')
   | NCall (e, t, abs_ty) ->
-      print ~at_level:2 "@[<hov 2> Call (%t, (%t), (fun %t))@]" (pp_effect e)
-        (pp_term state t)
+      print ~at_level:1 "@[<hov 2>call (%t %t)@ (fun %t)@]" (pp_effect e)
+        (pp_term state ~max_level:0 t)
         (pp_abs_with_ty state abs_ty)
-  | NBind (t1, (pat, t2)) when direct () ->
-      print ~at_level:2 "@[<hv>@[<hv>let %t = %t in@] @,%t@]"
-        (pp_pattern state pat) (pp_term state t1) (pp_term state t2)
   | NBind (t, abs) ->
       print ~at_level:2 "@[<hov 2>%t >>= (fun %t)@]"
         (pp_term state ~max_level:1 t)
         (pp_abs state abs)
-  | NHandle (t1, t2) when direct () ->
+  | NHandle (t1, t2) ->
       print ~at_level:1 "@[<hov 2>%t @,(fun () -> %t)@]"
         (pp_term state ~max_level:1 t2)
         (pp_term state t1)
-  | NHandle (t1, t2) ->
-      print ~at_level:1 "@[<hov 2>%t @,%t@]"
-        (pp_term state ~max_level:1 t2)
-        (pp_term state ~max_level:0 t1)
   | NDirectPrimitive p ->
       print ~at_level:1 "(%s)" (OurPrimitives.primitive_source p)
 
@@ -422,60 +412,49 @@ and pp_top_let_rec state lst ppf =
   in
   pp_lets "let rec" pp_top_let_rec_def lst ppf
 
-(* The effect clauses of a direct-style handler *)
-and pp_direct_effect_cls state eff_cls ppf =
-  let pp_continuation k ppf =
-    if state.clone_continuations then
-      print ppf "(Multicont.Deep.clone_continuation %t)" (pp_variable state k)
-    else pp_variable state k ppf
-  in
+(* The effect clauses of a handler in the syntax of OCaml 5 *)
+and pp_native_effect_cls state eff_cls ppf =
+  let resume = if state.clone_continuations then "resume_copy" else "resume" in
   let pp_clause (((_, (ty1, _)) as eff), (pat1, pat2, t)) ppf =
     match pat2 with
     | PNVar k ->
         print ppf
-          "@ @[<hv 2>| effect %t (%t : %t), %t ->@ let %t y = \
-           Effect.Deep.continue %t y in@ %t@]"
+          "@ @[<hv 2>| effect %t (%t : %t), %t ->@ let %t y = %s %t y in@ %t@]"
           (pp_effect eff) (pp_pattern state pat1) (pp_type ty1)
-          (pp_variable state k) (pp_variable state k) (pp_continuation k)
-          (pp_term state t)
+          (pp_variable state k) (pp_variable state k) resume
+          (pp_variable state k) (pp_term state t)
     | _ ->
         print ppf "@ @[<hv 2>| effect %t (%t : %t), _ ->@ %t@]" (pp_effect eff)
           (pp_pattern state pat1) (pp_type ty1) (pp_term state t)
   in
   pp_sequence "" pp_clause (Assoc.to_list eff_cls) ppf
 
+(* The effect clauses of a handler: a function of the operation and its
+   continuation [k] *)
 and pp_effect_cls state forwarding eff_cls ppf =
-  let pp_effect_abs2 (((_, (ty1, _)) as eff), (pat1, pat2, t)) ppf =
-    print ppf "@[<hv 2>| %t -> fun (%t : %t) %t -> %t @]" (pp_effect eff)
-      (pp_pattern state pat1) (pp_type ty1) (pp_pattern state pat2)
-      (pp_term state t)
+  let resume = if state.clone_continuations then "resume_copy" else "resume" in
+  let pp_clause (((_, (ty1, _)) as eff), (pat1, pat2, t)) ppf =
+    match pat2 with
+    | PNVar k ->
+        print ppf "@ @[<hv 2>| %t (%t : %t) ->@ let %t y = %s k y in@ %t@]"
+          (pp_effect eff) (pp_pattern state pat1) (pp_type ty1)
+          (pp_variable state k) resume (pp_term state t)
+    | _ ->
+        print ppf "@ @[<hv 2>| %t (%t : %t) ->@ %t@]" (pp_effect eff)
+          (pp_pattern state pat1) (pp_type ty1) (pp_term state t)
   in
-  (* The default case is the base [fwd] of a forwarding handler. A closed
-     handler is only applied to computations that call handled operations,
-     so its default case is never reached. *)
-  let default =
-    if forwarding then "| eff' -> (fun arg k -> Call (eff', arg, k))"
-    else "| _ -> (fun _ _ -> assert false)"
-  in
+  (* A closed handler is only applied to computations that call handled
+     operations, so its default case is never reached. *)
+  let default = if forwarding then "forward op k" else "assert false" in
   print ppf
-    "@[<h>(fun (type a) (type b) (eff : (a, b) eff_internal_effect) : (a -> (b \
-     -> _) -> _) -> \n\
-    \  (match eff with\n\
-    \    %t  \n\
-    \    %s\n\
-    \      ))@]"
-    (pp_sequence " " pp_effect_abs2 (Assoc.to_list eff_cls))
+    "@[<hv 2>(fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->@ \
+     @[<hv>match op with%t@ | _ -> %s@])@]"
+    (pp_sequence "" pp_clause (Assoc.to_list eff_cls))
     default
 
 let pp_def_effect (eff, (ty1, ty2)) ppf =
-  if direct () then
-    print ppf "@[type _ Effect.t += %t : %t -> %t Effect.t@]@.;;"
-      (Effect.print eff) (pp_type ty1) (pp_type ty2)
-  else
-    print ppf
-      "@[type(_, _) eff_internal_effect += %t : (%t, %t) eff_internal_effect \
-       @]@.;;"
-      (Effect.print eff) (pp_type ty1) (pp_type ty2)
+  print ppf "@[type _ Effect.t += %t : %t -> %t Effect.t@]@.;;"
+    (Effect.print eff) (pp_type ty1) (pp_type ty2)
 
 let pp_let_def ?(top_level = false) state (p, ws, t) ppf =
   print ppf "%t %t = @,%t" (pp_pattern state p) (pp_coercion_vars ws)
@@ -509,9 +488,8 @@ let pp_tydef (name, (params, tydef)) ppf =
 
 let pp_cmd state cmd ppf =
   match cmd with
-  | Term ([], t) when direct () ->
-      print ppf "let _ = _ocaml_tophandler (fun () -> %t)@.;;" (pp_term state t)
-  | Term ([], t) -> print ppf "%t@.;;" (pp_term state t)
+  | Term ([], t) ->
+      print ppf "_top_handler (fun () -> %t)@.;;" (pp_term state t)
   | Term (ws, t) ->
       print ppf "fun %t -> %t@.;;" (pp_coercion_vars ws) (pp_term state t)
   | DefEffect e -> pp_def_effect e ppf

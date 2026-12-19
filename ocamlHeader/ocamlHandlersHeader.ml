@@ -1,10 +1,46 @@
 (* The runtime of the code that Eff generates for OCaml 5 handlers, which the
-   backend copies to the start of each generated file. The code is the same
-   NoEff as for plain OCaml, but a computation runs in direct style: it
-   performs its operations as OCaml effects, so it has the type of its result.
-   A handler takes its computation as a thunk. *)
+   backend copies to the start of each generated file. The generated code is
+   the same as for plain OCaml, and [ocamlHeader.ml] explains the names. Here,
+   a computation runs in direct style: it performs its operations as OCaml
+   effects, so it has the type of its result. *)
 
 type empty = |
+type 'a computation = 'a
+
+let[@inline] value x = x
+let[@inline] call op k = k (Effect.perform op)
+
+(* With flambda, [c >>= fun x -> e] becomes [let x = c in e], with no
+   closure. *)
+let[@inline] ( >>= ) c k = k c
+
+type ('a, 'b) continuation = ('a, 'b) Effect.Deep.continuation
+
+let[@inline] resume k y = Effect.Deep.continue k y
+
+(* An OCaml continuation may be resumed only once, so a clause that may
+   resume its continuation more than once resumes a copy. *)
+let[@inline] resume_copy k y =
+  Effect.Deep.continue (Multicont.Deep.clone_continuation k) y
+
+(* [forward] performs the operation again, outside the handler, and resumes
+   the continuation with the result. *)
+let[@inline] forward op k = Effect.Deep.continue k (Effect.perform op)
+
+type ('a, 'b) handler_clauses = {
+  value_clause : 'a -> 'b;
+  effect_clauses : 'c. 'c Effect.t -> ('c, 'b) continuation -> 'b;
+}
+
+(* The printer prints the handlers of a program in the syntax of OCaml 5,
+   which is faster, so only the top-level handler uses [handler]. *)
+let handler h finally_clause comp =
+  finally_clause
+    (match comp () with
+    | x -> h.value_clause x
+    | effect op, k -> h.effect_clauses op k)
+
+let closed_handler = handler
 
 let ( ** ) =
   let rec pow a =

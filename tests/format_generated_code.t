@@ -10,89 +10,143 @@
   codegen/application_red.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
+  
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   ;;
   
-  3 * 2
+  _top_handler (fun () -> value (3 * 2))
   ======================================================================
   codegen/break-split.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
   
-  type (_, _) eff_internal_effect += Decide : (unit, bool) eff_internal_effect
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
+  
+  type _ Effect.t += Decide : unit -> bool Effect.t
   
   let _two = 2
   let two = _two
   let _three = 3
   let three = _three;;
   
-  let rec _f _x =
-    let _k = fun (_y : bool) -> if _y then 2 else 3 in
-    _k true + _k false
-  in
-  _f ()
+  _top_handler (fun () ->
+      value
+        (let rec _f _x =
+           let _k = fun (_y : bool) -> if _y then 2 else 3 in
+           _k true + _k false
+         in
+         _f ()))
   ======================================================================
   codegen/capability_benchmarks.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
   
-  type (_, _) eff_internal_effect += TripleFlip : (unit, bool) eff_internal_effect
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   
-  type (_, _) eff_internal_effect +=
-    | TripleFail : (unit, empty) eff_internal_effect
+  type _ Effect.t += TripleFlip : unit -> bool Effect.t
+  type _ Effect.t += TripleFail : unit -> empty Effect.t
   
   type triple_int_list =
     | TripleCons of ((int * int * int) * triple_int_list)
@@ -154,14 +208,14 @@
   type queen_list_list = QNil | QCons of (queen_list * queen_list_list)
   type intlist = End | Lst of (int * intlist)
   type option = Some of queen_list | None
-  type (_, _) eff_internal_effect += Select : (intlist, int) eff_internal_effect
+  type _ Effect.t += Select : intlist -> int Effect.t
   
   let rec _filter _x (_x : intlist) =
     begin match _x with
-    | End -> Value End
+    | End -> value End
     | Lst (_x, _xs) ->
         _x _x >>= fun _b ->
-        if _b then _filter _x _xs >>= fun _b -> Value (Lst (_x, _b))
+        if _b then _filter _x _xs >>= fun _b -> value (Lst (_x, _b))
         else _filter _x _xs
     end
   
@@ -169,9 +223,9 @@
   
   let rec _forall _x (_x : queen_list) =
     begin match _x with
-    | Nil -> Value true
+    | Nil -> value true
     | Cons (_x, _xs) ->
-        _x _x >>= fun _b -> if _b then _forall _x _xs else Value false
+        _x _x >>= fun _b -> if _b then _forall _x _xs else value false
     end
   
   let forall = _forall
@@ -229,18 +283,15 @@
   
   let queens_all = _queens_all
   
-  type (_, _) eff_internal_effect += CountPut : (int, unit) eff_internal_effect
-  type (_, _) eff_internal_effect += CountGet : (unit, int) eff_internal_effect
+  type _ Effect.t += CountPut : int -> unit Effect.t
+  type _ Effect.t += CountGet : unit -> int Effect.t
   
   let rec _count _x =
-    Call
-      ( CountGet,
-        (),
-        fun (_y : int) ->
-          if _y = 0 then Value _y
-          else
-            Call (CountPut, _y - 1, fun (_y : unit) -> Value _y) >>= fun _ ->
-            _count () )
+    call (CountGet ()) (fun (_y : int) ->
+        if _y = 0 then value _y
+        else
+          call (CountPut (_y - 1)) (fun (_y : unit) -> value _y) >>= fun _ ->
+          _count ())
   
   let count = _count
   
@@ -251,14 +302,9 @@
   
   let testCount = _testCount
   
-  type (_, _) eff_internal_effect +=
-    | GeneratorPut : (int, unit) eff_internal_effect
-  
-  type (_, _) eff_internal_effect +=
-    | GeneratorGet : (unit, int) eff_internal_effect
-  
-  type (_, _) eff_internal_effect +=
-    | GeneratorYield : (int, unit) eff_internal_effect
+  type _ Effect.t += GeneratorPut : int -> unit Effect.t
+  type _ Effect.t += GeneratorGet : unit -> int Effect.t
+  type _ Effect.t += GeneratorYield : int -> unit Effect.t
   
   let _testGenerator =
    fun (_n : int) ->
@@ -272,32 +318,50 @@
   codegen/closed_handler.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
   
-  type (_, _) eff_internal_effect += Get : (unit, int) eff_internal_effect
-  type (_, _) eff_internal_effect += Put : (int, unit) eff_internal_effect
-  type (_, _) eff_internal_effect += Log : (int, unit) eff_internal_effect
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
+  
+  type _ Effect.t += Get : unit -> int Effect.t
+  type _ Effect.t += Put : int -> unit Effect.t
+  type _ Effect.t += Log : int -> unit Effect.t
   
   let _apply_h =
-   fun (_h : int computation -> 'ty computation) ->
-    _h (Call (Get, (), fun (_y : int) -> Value _y))
+   fun (_h : (unit -> int computation) -> 'ty computation) ->
+    _h (fun () -> call (Get ()) (fun (_y : int) -> value _y))
   
   let apply_h = _apply_h
   
@@ -310,16 +374,15 @@
          {
            value_clause = (fun (_x : int) -> _x + 1);
            effect_clauses =
-             (fun (type a)
-               (type b)
-               (eff : (a, b) eff_internal_effect)
-               :
-               (a -> (b -> _) -> _)
-             ->
-               match eff with
-               | Get -> fun (() : unit) _k -> _k _n
-               | Put -> fun (_m : int) _k -> _k ()
-               | _ -> fun _ _ -> assert false);
+             (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+               match op with
+               | Get (() : unit) ->
+                   let _k y = resume k y in
+                   _k _n
+               | Put (_m : int) ->
+                   let _k y = resume k y in
+                   _k ()
+               | _ -> assert false);
          }
          (fun (_x : int) -> _x))
   
@@ -327,10 +390,8 @@
   
   let _get_twice =
    fun (() : unit) ->
-    Call
-      ( Get,
-        (),
-        fun (_y : int) -> Call (Get, (), fun (_y : int) -> Value (_y + _y)) )
+    call (Get ()) (fun (_y : int) ->
+        call (Get ()) (fun (_y : int) -> value (_y + _y)))
   
   let get_twice = _get_twice
   
@@ -340,60 +401,71 @@
        {
          value_clause = (fun (_id : int) -> _id);
          effect_clauses =
-           (fun (type a)
-             (type b)
-             (eff : (a, b) eff_internal_effect)
-             :
-             (a -> (b -> _) -> _)
-           ->
-             match eff with
-             | Log -> fun (_m : int) _k -> _m + _k ()
-             | _ -> fun _ _ -> assert false);
+           (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+             match op with
+             | Log (_m : int) ->
+                 let _k y = resume k y in
+                 _m + _k ()
+             | _ -> assert false);
        }
-       (fun (_x : int) -> _x))
-      ((closed_handler
-          {
-            value_clause =
-              (fun (_x : int) -> Call (Log, _x, fun (_y : unit) -> Value _x));
-            effect_clauses =
-              (fun (type a)
-                (type b)
-                (eff : (a, b) eff_internal_effect)
-                :
-                (a -> (b -> _) -> _)
-              ->
-                match eff with
-                | Get -> fun (() : unit) _k -> _k _n
-                | _ -> fun _ _ -> assert false);
-          }
-          (fun (_x : int computation) -> _x))
-         (_get_twice ()))
+       (fun (_x : int) -> _x)) (fun () ->
+        (closed_handler
+           {
+             value_clause =
+               (fun (_x : int) -> call (Log _x) (fun (_y : unit) -> value _x));
+             effect_clauses =
+               (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+                 match op with
+                 | Get (() : unit) ->
+                     let _k y = resume k y in
+                     _k _n
+                 | _ -> assert false);
+           }
+           (fun (_x : int computation) -> _x)) (fun () -> _get_twice ()))
   
   let closed_impure = _closed_impure
   ======================================================================
   codegen/coercion_argument_order.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
   
-  type (_, _) eff_internal_effect += Tick : (unit, unit) eff_internal_effect
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
+  
+  type _ Effect.t += Tick : unit -> unit Effect.t
   
   let _compose =
    fun (_f : 'ty -> 'ty computation) (_g : 'ty -> 'ty computation) (_x : 'ty) ->
@@ -407,48 +479,63 @@
        {
          value_clause = (fun (_id : int) -> _id);
          effect_clauses =
-           (fun (type a)
-             (type b)
-             (eff : (a, b) eff_internal_effect)
-             :
-             (a -> (b -> _) -> _)
-           ->
-             match eff with
-             | Tick -> fun (() : unit) _k -> 10 + _k ()
-             | _ -> fun _ _ -> assert false);
+           (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+             match op with
+             | Tick (() : unit) ->
+                 let _k y = resume k y in
+                 10 + _k ()
+             | _ -> assert false);
        }
-       (fun (_x : int) -> _x))
-      (coer_arrow
-         (coer_arrow coer_refl_ty (coer_return coer_refl_ty))
-         coer_refl_ty
-         (_compose (fun (_h : int -> int) ->
-              Call (Tick, (), fun (_y : unit) -> Value (_h 1))))
-         (fun (_x : int) (_y : int) -> _x + _y)
-         2)
+       (fun (_x : int) -> _x)) (fun () ->
+        coer_arrow
+          (coer_arrow coer_refl_ty (coer_return coer_refl_ty))
+          coer_refl_ty
+          (_compose (fun (_h : int -> int) ->
+               call (Tick ()) (fun (_y : unit) -> value (_h 1))))
+          (fun (_x : int) (_y : int) -> _x + _y)
+          2)
   
   let test = _test
   ======================================================================
   codegen/compose.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
+  
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   
   let _compose =
    fun (_f : 'ty -> 'ty computation) (_g : 'ty -> 'ty computation) (_x : 'ty) ->
@@ -459,24 +546,42 @@
   codegen/constant_folding_match.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
+  
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   
   type a = Nil | Cons of (int * a)
   
@@ -505,26 +610,44 @@
   codegen/generator.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
   
-  type (_, _) eff_internal_effect += Yield : (int, unit) eff_internal_effect
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
+  
+  type _ Effect.t += Yield : int -> unit Effect.t
   type tree = Leaf | Node of (tree * int * tree)
   type generator = Empty | Thunk of (int * (unit -> generator))
   
@@ -540,9 +663,9 @@
   
   let rec _iterate _x =
     begin match _x with
-    | Leaf -> Value ()
+    | Leaf -> value ()
     | Node (_l, _v, _r) ->
-        _iterate _l >>= fun _ -> Call (Yield, _v, fun (_y : unit) -> _iterate _r)
+        _iterate _l >>= fun _ -> call (Yield _v) (fun (_y : unit) -> _iterate _r)
     end
   
   let iterate = _iterate
@@ -553,18 +676,14 @@
        {
          value_clause = (fun (_ : 'ty) -> Empty);
          effect_clauses =
-           (fun (type a)
-             (type b)
-             (eff : (a, b) eff_internal_effect)
-             :
-             (a -> (b -> _) -> _)
-           ->
-             match eff with
-             | Yield -> fun (_x : int) _k -> Thunk (_x, _k)
-             | _ -> fun _ _ -> assert false);
+           (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+             match op with
+             | Yield (_x : int) ->
+                 let _k y = resume_copy k y in
+                 Thunk (_x, _k)
+             | _ -> assert false);
        }
-       (fun (_x : generator) -> _x))
-      (_f ())
+       (fun (_x : generator) -> _x)) (fun () -> _f ())
   
   let generate = _generate
   
@@ -579,24 +698,42 @@
   codegen/handle_match.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
+  
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   
   type int_list = Nil | Cons of (int * int_list)
   
@@ -612,118 +749,194 @@
   
   let f = _f;;
   
-  4 + 10
+  _top_handler (fun () -> value (4 + 10))
   ======================================================================
   codegen/handle_rec.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
   
-  type (_, _) eff_internal_effect += Eff : (unit, unit) eff_internal_effect;;
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   
-  let rec _f _x = if _x = 0 then 1 else _f (_x - 1) * 2 in
-  _f 5
+  type _ Effect.t += Eff : unit -> unit Effect.t;;
+  
+  _top_handler (fun () ->
+      value
+        (let rec _f _x = if _x = 0 then 1 else _f (_x - 1) * 2 in
+         _f 5))
   ;;
   
-  let rec _g _x = if _x = 0 then 1 else _g (_x - 1) in
-  _g 5
+  _top_handler (fun () ->
+      value
+        (let rec _g _x = if _x = 0 then 1 else _g (_x - 1) in
+         _g 5))
   ======================================================================
   codegen/handler_beta_reduction.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
   
-  type (_, _) eff_internal_effect += Eff : (int, int) eff_internal_effect;;
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   
-  1 + 3 + 2 + 4
+  type _ Effect.t += Eff : int -> int Effect.t;;
+  
+  _top_handler (fun () -> value (1 + 3 + 2 + 4))
   ======================================================================
   codegen/ifthenelse.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
+  
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   ;;
   
-  ()
+  _top_handler (fun () -> value ())
   ======================================================================
   codegen/instantiate_in_list.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
+  
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   
   let rec _map _x (_x : 'ty list) =
     begin match _x with
-    | [] -> Value []
+    | [] -> value []
     | _x :: _xs ->
         _x _x >>= fun _b ->
-        _map _x _xs >>= fun _b -> Value (_b :: _b)
+        _map _x _xs >>= fun _b -> value (_b :: _b)
     end
   
   let map = _map
@@ -748,24 +961,42 @@
   codegen/interp.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
+  
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   
   type term =
     | Num of int
@@ -774,7 +1005,7 @@
     | Sub of (term * term)
     | Div of (term * term)
   
-  type (_, _) eff_internal_effect += DivByZero : (unit, int) eff_internal_effect
+  type _ Effect.t += DivByZero : unit -> int Effect.t
   
   let _addCase =
     Add
@@ -872,8 +1103,8 @@
   
   let bigTestLoop = _bigTestLoop
   
-  type (_, _) eff_internal_effect += Get : (unit, int) eff_internal_effect
-  type (_, _) eff_internal_effect += Set : (int, unit) eff_internal_effect
+  type _ Effect.t += Get : unit -> int Effect.t
+  type _ Effect.t += Set : int -> unit Effect.t
   
   let _testState =
    fun (_n : int) ->
@@ -972,64 +1203,100 @@
   codegen/is_relatively_pure.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
   
-  type (_, _) eff_internal_effect += Op1 : (int, unit) eff_internal_effect
-  type (_, _) eff_internal_effect += Op2 : (int, unit) eff_internal_effect;;
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   
-  Call (Op1, 1, fun (_y : unit) -> Value _y)
+  type _ Effect.t += Op1 : int -> unit Effect.t
+  type _ Effect.t += Op2 : int -> unit Effect.t;;
+  
+  _top_handler (fun () -> call (Op1 1) (fun (_y : unit) -> value _y))
   ======================================================================
   codegen/lambda_lift_cast.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
   
-  type (_, _) eff_internal_effect += Fail : (unit, empty) eff_internal_effect
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
+  
+  type _ Effect.t += Fail : unit -> empty Effect.t
   
   let _test =
    fun (_b : bool) ->
     (if _b then
-       Value
+       value
          (coer_arrow coer_refl_ty (coer_return coer_refl_ty)
             (fun (_ : unit -> int list computation) -> 42 :: []))
-     else Value (fun (_kf : unit -> int list computation) -> _kf ()))
+     else value (fun (_kf : unit -> int list computation) -> _kf ()))
     >>= fun _f ->
     _f (fun (() : unit) ->
-        Call (Fail, (), fun (_y : empty) -> match _y with _ -> assert false))
+        call (Fail ()) (fun (_y : empty) -> match _y with _ -> assert false))
   
   let test = _test
   let _x = _test true
@@ -1038,74 +1305,106 @@
   codegen/let_list_to_bind.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
+  
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   ;;
   
-  2 + 1
+  _top_handler (fun () -> value (2 + 1))
   ======================================================================
   codegen/local_let_rec_effect.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
   
-  type (_, _) eff_internal_effect += Op : (int, unit) eff_internal_effect
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
+  
+  type _ Effect.t += Op : int -> unit Effect.t
   
   let _test =
    fun (_n : int) ->
     let rec _loop _x (_s : int) =
-      if _x = 0 then Value _s
-      else Call (Op, _x, fun (_y : unit) -> _loop (_x - 1) _s)
+      if _x = 0 then value _s
+      else call (Op _x) (fun (_y : unit) -> _loop (_x - 1) _s)
     in
     (closed_handler
        {
          value_clause = (fun (_id : int) -> _id);
          effect_clauses =
-           (fun (type a)
-             (type b)
-             (eff : (a, b) eff_internal_effect)
-             :
-             (a -> (b -> _) -> _)
-           ->
-             match eff with
-             | Op -> fun (_x : int) _k -> _k ()
-             | _ -> fun _ _ -> assert false);
+           (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+             match op with
+             | Op (_x : int) ->
+                 let _k y = resume k y in
+                 _k ()
+             | _ -> assert false);
        }
-       (fun (_x : int) -> _x))
-      (_loop _n 0)
+       (fun (_x : int) -> _x)) (fun () -> _loop _n 0)
   
   let test = _test
   let _x = _test 3
@@ -1114,47 +1413,65 @@
   codegen/loop.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
+  
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   
   let rec _loop_pure _x = if _x = 0 then () else _loop_pure (_x - 1)
   let loop_pure = _loop_pure
   let _test_pure = fun (_n : int) -> _loop_pure _n
   let test_pure = _test_pure
   
-  type (_, _) eff_internal_effect += Fail : (unit, empty) eff_internal_effect
+  type _ Effect.t += Fail : unit -> empty Effect.t
   
   let rec _loop_latent _x =
-    if _x = 0 then Value ()
+    if _x = 0 then value ()
     else if _x < 0 then
-      Call (Fail, (), fun (_y : empty) -> match _y with _ -> assert false)
+      call (Fail ()) (fun (_y : empty) -> match _y with _ -> assert false)
     else _loop_latent (_x - 1)
   
   let loop_latent = _loop_latent
   let _test_latent = fun (_n : int) -> _loop_latent _n
   let test_latent = _test_latent
   
-  type (_, _) eff_internal_effect += Incr : (unit, unit) eff_internal_effect
+  type _ Effect.t += Incr : unit -> unit Effect.t
   
   let rec _loop_incr _x =
-    if _x = 0 then Value ()
-    else Call (Incr, (), fun (_y : unit) -> _loop_incr (_x - 1))
+    if _x = 0 then value ()
+    else call (Incr ()) (fun (_y : unit) -> _loop_incr (_x - 1))
   
   let loop_incr = _loop_incr
   
@@ -1168,10 +1485,10 @@
   let test_incr = _test_incr
   
   let rec _loop_incr' _x =
-    if _x = 0 then Value ()
+    if _x = 0 then value ()
     else
       _loop_incr' (_x - 1) >>= fun _ ->
-      Call (Incr, (), fun (_y : unit) -> Value _y)
+      call (Incr ()) (fun (_y : unit) -> value _y)
   
   let loop_incr' = _loop_incr'
   
@@ -1185,18 +1502,15 @@
   
   let test_incr' = _test_incr'
   
-  type (_, _) eff_internal_effect += Get : (unit, int) eff_internal_effect
-  type (_, _) eff_internal_effect += Put : (int, unit) eff_internal_effect
+  type _ Effect.t += Get : unit -> int Effect.t
+  type _ Effect.t += Put : int -> unit Effect.t
   
   let rec _loop_state _x =
-    if _x = 0 then Value ()
+    if _x = 0 then value ()
     else
-      Call
-        ( Get,
-          (),
-          fun (_y : int) ->
-            Call (Put, _y + 1, fun (_y : unit) -> Value _y) >>= fun _ ->
-            _loop_state (_x - 1) )
+      call (Get ()) (fun (_y : int) ->
+          call (Put (_y + 1)) (fun (_y : unit) -> value _y) >>= fun _ ->
+          _loop_state (_x - 1))
   
   let loop_state = _loop_state
   
@@ -1212,31 +1526,49 @@
   codegen/map.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
+  
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   
   let rec _map _x (_x : 'ty list) =
     begin match _x with
-    | [] -> Value []
+    | [] -> value []
     | _x :: _xs ->
         _x _x >>= fun _b ->
-        _map _x _xs >>= fun _b -> Value (_b :: _b)
+        _map _x _xs >>= fun _b -> value (_b :: _b)
     end
   
   let map = _map
@@ -1244,53 +1576,89 @@
   codegen/match_red.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
+  
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   ;;
   
-  1
+  _top_handler (fun () -> value 1)
   ======================================================================
   codegen/nested_handlers.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
   
-  type (_, _) eff_internal_effect += Get : (unit, int) eff_internal_effect
-  type (_, _) eff_internal_effect += Fail : (unit, unit) eff_internal_effect
-  type (_, _) eff_internal_effect += Decide : (unit, bool) eff_internal_effect
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
+  
+  type _ Effect.t += Get : unit -> int Effect.t
+  type _ Effect.t += Fail : unit -> unit Effect.t
+  type _ Effect.t += Decide : unit -> bool Effect.t
   
   let _test_nested =
    fun (_m : int) ->
@@ -1302,25 +1670,21 @@
   let _test_nested =
    fun (_m : int) ->
     let rec _go _x =
-      if _x = 0 then Call (Fail, (), fun (_y : unit) -> Value _y)
+      if _x = 0 then call (Fail ()) (fun (_y : unit) -> value _y)
       else
         let _k = fun (_y : bool) -> if _y then _go (_x - 1) else _go (_x - 2) in
         (closed_handler
            {
-             value_clause = (fun (_id : unit) -> Value _id);
+             value_clause = (fun (_id : unit) -> value _id);
              effect_clauses =
-               (fun (type a)
-                 (type b)
-                 (eff : (a, b) eff_internal_effect)
-                 :
-                 (a -> (b -> _) -> _)
-               ->
-                 match eff with
-                 | Fail -> fun (() : unit) __k -> _k false
-                 | _ -> fun _ _ -> assert false);
+               (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+                 match op with
+                 | Fail (() : unit) ->
+                     let __k y = resume k y in
+                     _k false
+                 | _ -> assert false);
            }
-           (fun (_x : unit computation) -> _x))
-          (_k true)
+           (fun (_x : unit computation) -> _x)) (fun () -> _k true)
     in
     _go _m
   
@@ -1329,24 +1693,42 @@
   codegen/norec.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
+  
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   
   let _f = fun (_x : 'ty) -> ()
   let f = _f
@@ -1354,77 +1736,133 @@
   codegen/not-found.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
   
-  type (_, _) eff_internal_effect += Op1 : (int, int) eff_internal_effect;;
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   
-  11
+  type _ Effect.t += Op1 : int -> int Effect.t;;
+  
+  _top_handler (fun () -> value 11)
   ======================================================================
   codegen/one_input.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
   
-  type (_, _) eff_internal_effect += Decide : (unit, bool) eff_internal_effect;;
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   
-  let _k = fun (_y : bool) -> if _y then 10 else 20 in
-  _k true + _k false
+  type _ Effect.t += Decide : unit -> bool Effect.t;;
+  
+  _top_handler (fun () ->
+      value
+        (let _k = fun (_y : bool) -> if _y then 10 else 20 in
+         _k true + _k false))
   ======================================================================
   codegen/optimize_pattern_match.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
+  
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   
   let _k =
    fun (_b : int) ->
@@ -1436,24 +1874,42 @@
   codegen/optimize_short_circuit.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
+  
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   
   let _a = fun (_b : bool) (_c : bool) -> _b && _c
   let a = _a
@@ -1461,117 +1917,167 @@
   codegen/original.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
+  
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   ;;
   
-  let rec _loop _x = if _x = 0 then 0 else _loop (_x - 1) in
-  _loop 10
+  _top_handler (fun () ->
+      value
+        (let rec _loop _x = if _x = 0 then 0 else _loop (_x - 1) in
+         _loop 10))
   ======================================================================
   codegen/other-effect.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
   
-  type (_, _) eff_internal_effect += WriteInt : (int, unit) eff_internal_effect;;
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   
-  let rec _f _x = _x + if _x = 0 then 0 else _f (_x - 1) in
-  _f 10
+  type _ Effect.t += WriteInt : int -> unit Effect.t;;
+  
+  _top_handler (fun () ->
+      value
+        (let rec _f _x = _x + if _x = 0 then 0 else _f (_x - 1) in
+         _f 10))
   ======================================================================
   codegen/parallel_dirt_edges.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
   
-  type (_, _) eff_internal_effect += A : (unit, unit) eff_internal_effect
-  type (_, _) eff_internal_effect += B : (unit, unit) eff_internal_effect
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
+  
+  type _ Effect.t += A : unit -> unit Effect.t
+  type _ Effect.t += B : unit -> unit Effect.t
   
   let _g =
    fun (_c : unit -> 'ty computation) (_b : bool) ->
     if _b then
       (handler
          {
-           value_clause = (fun (_id : 'ty) -> Value _id);
+           value_clause = (fun (_id : 'ty) -> value _id);
            effect_clauses =
-             (fun (type a)
-               (type b)
-               (eff : (a, b) eff_internal_effect)
-               :
-               (a -> (b -> _) -> _)
-             ->
-               match eff with
-               | A -> fun (() : unit) _k -> _k ()
-               | eff' -> fun arg k -> Call (eff', arg, k));
+             (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+               match op with
+               | A (() : unit) ->
+                   let _k y = resume k y in
+                   _k ()
+               | _ -> forward op k);
          }
-         (fun (_x : 'ty) -> Value _x))
-        (_c ())
+         (fun (_x : 'ty) -> value _x)) (fun () -> _c ())
     else
       (handler
          {
-           value_clause = (fun (_id : 'ty) -> Value _id);
+           value_clause = (fun (_id : 'ty) -> value _id);
            effect_clauses =
-             (fun (type a)
-               (type b)
-               (eff : (a, b) eff_internal_effect)
-               :
-               (a -> (b -> _) -> _)
-             ->
-               match eff with
-               | B -> fun (() : unit) _k -> _k ()
-               | eff' -> fun arg k -> Call (eff', arg, k));
+             (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+               match op with
+               | B (() : unit) ->
+                   let _k y = resume k y in
+                   _k ()
+               | _ -> forward op k);
          }
-         (fun (_x : 'ty) -> Value _x))
-        (_c ())
+         (fun (_x : 'ty) -> value _x)) (fun () -> _c ())
   
   let g = _g
   
@@ -1581,18 +2087,11 @@
        {
          value_clause = (fun (_id : int) -> _id);
          effect_clauses =
-           (fun (type a)
-             (type b)
-             (eff : (a, b) eff_internal_effect)
-             :
-             (a -> (b -> _) -> _)
-           ->
-             match eff with
-             | A -> fun (() : unit) _ -> 42
-             | _ -> fun _ _ -> assert false);
+           (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+             match op with A (() : unit) -> 42 | _ -> assert false);
        }
-       (fun (_x : int) -> _x))
-      (_g (fun (() : unit) -> Call (A, (), fun (_y : unit) -> Value 1)) false)
+       (fun (_x : int) -> _x)) (fun () ->
+        _g (fun (() : unit) -> call (A ()) (fun (_y : unit) -> value 1)) false)
   
   let test = _test
   let _x = _test ()
@@ -1601,24 +2100,42 @@
   codegen/parser.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
+  
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   
   let _absurd = fun (_void : 'ty) -> match _void with _ -> assert false
   let absurd = _absurd
@@ -1629,13 +2146,13 @@
   
   let _op (* @ *) = _op (* @ *)
   
-  type (_, _) eff_internal_effect += Symbol : (string, string) eff_internal_effect
-  type (_, _) eff_internal_effect += Fail : (unit, empty) eff_internal_effect
-  type (_, _) eff_internal_effect += Decide : (unit, bool) eff_internal_effect
+  type _ Effect.t += Symbol : string -> string Effect.t
+  type _ Effect.t += Fail : unit -> empty Effect.t
+  type _ Effect.t += Decide : unit -> bool Effect.t
   
   let _fail =
    fun (() : unit) ->
-    Call (Fail, (), fun (_y : empty) -> match _y with _ -> assert false)
+    call (Fail ()) (fun (_y : empty) -> match _y with _ -> assert false)
   
   let fail = _fail
   
@@ -1645,30 +2162,23 @@
       {
         value_clause =
           (fun (_y : 'ty) ->
-            Value
-              (fun (_s : string list) ->
-                begin match _s with [] -> Value _y | _ -> _fail ()
+            value (fun (_s : string list) ->
+                begin match _s with [] -> value _y | _ -> _fail ()
                 end));
         effect_clauses =
-          (fun (type a)
-            (type b)
-            (eff : (a, b) eff_internal_effect)
-            :
-            (a -> (b -> _) -> _)
-          ->
-            match eff with
-            | Symbol ->
-                fun (_c : string) _k ->
-                  Value
-                    (fun (_s : string list) ->
-                      begin match _s with
-                      | [] -> _fail ()
-                      | _x :: _xs ->
-                          if _c = _x then _k _x >>= fun _b -> _b _xs else _fail ()
-                      end)
-            | eff' -> fun arg k -> Call (eff', arg, k));
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Symbol (_c : string) ->
+                let _k y = resume_copy k y in
+                value (fun (_s : string list) ->
+                    begin match _s with
+                    | [] -> _fail ()
+                    | _x :: _xs ->
+                        if _c = _x then _k _x >>= fun _b -> _b _xs else _fail ()
+                    end)
+            | _ -> forward op k);
       }
-      (fun (_x : string list -> 'ty computation) -> Value _x)
+      (fun (_x : string list -> 'ty computation) -> value _x)
       _cmd
   
   let parse = _parse
@@ -1677,23 +2187,18 @@
    fun _cmd ->
     handler
       {
-        value_clause = (fun (_x : 'ty) -> Value (_x :: []));
+        value_clause = (fun (_x : 'ty) -> value (_x :: []));
         effect_clauses =
-          (fun (type a)
-            (type b)
-            (eff : (a, b) eff_internal_effect)
-            :
-            (a -> (b -> _) -> _)
-          ->
-            match eff with
-            | Decide ->
-                fun (_ : unit) _k ->
-                  (_k true >>= fun _b -> Value (_op (* @ *) _b)) >>= fun _b ->
-                  _k false >>= fun _b -> Value (_b _b)
-            | Fail -> fun (_ : unit) _ -> Value []
-            | eff' -> fun arg k -> Call (eff', arg, k));
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Decide (_ : unit) ->
+                let _k y = resume_copy k y in
+                (_k true >>= fun _b -> value (_op (* @ *) _b)) >>= fun _b ->
+                _k false >>= fun _b -> value (_b _b)
+            | Fail (_ : unit) -> value []
+            | _ -> forward op k);
       }
-      (fun (_x : 'ty list) -> Value _x)
+      (fun (_x : 'ty list) -> value _x)
       _cmd
   
   let allsols = _allsols
@@ -1702,36 +2207,28 @@
    fun _cmd ->
     handler
       {
-        value_clause = (fun (_id : 'ty) -> Value _id);
+        value_clause = (fun (_id : 'ty) -> value _id);
         effect_clauses =
-          (fun (type a)
-            (type b)
-            (eff : (a, b) eff_internal_effect)
-            :
-            (a -> (b -> _) -> _)
-          ->
-            match eff with
-            | Decide ->
-                fun (_ : unit) _k ->
-                  (handler
-                     {
-                       value_clause = (fun (_id : 'ty) -> Value _id);
-                       effect_clauses =
-                         (fun (type a)
-                           (type b)
-                           (eff : (a, b) eff_internal_effect)
-                           :
-                           (a -> (b -> _) -> _)
-                         ->
-                           match eff with
-                           | Fail -> fun (_ : unit) _ -> _k false
-                           | eff' -> fun arg k -> Call (eff', arg, k));
-                     }
-                     (fun (_x : 'ty) -> Value _x))
-                    (_k true)
-            | eff' -> fun arg k -> Call (eff', arg, k));
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Decide (_ : unit) ->
+                let _k y = resume_copy k y in
+                (handler
+                   {
+                     value_clause = (fun (_id : 'ty) -> value _id);
+                     effect_clauses =
+                       (fun (type c)
+                         (op : c Effect.t)
+                         (k : (c, _) continuation)
+                       ->
+                         match op with
+                         | Fail (_ : unit) -> _k false
+                         | _ -> forward op k);
+                   }
+                   (fun (_x : 'ty) -> value _x)) (fun () -> _k true)
+            | _ -> forward op k);
       }
-      (fun (_x : 'ty) -> Value _x)
+      (fun (_x : 'ty) -> value _x)
       _cmd
   
   let backtrack = _backtrack
@@ -1740,7 +2237,7 @@
   
   let rec _parseNum (_l, _v) =
     begin match _l with
-    | [] -> Value _v
+    | [] -> value _v
     | _x :: _xs ->
         begin match _x with
         | "0" -> _parseNum (_xs, _createNumber (_v, 0))
@@ -1767,12 +2264,9 @@
       begin match _x with
       | [] -> _fail ()
       | _x :: _xs ->
-          Call
-            ( Decide,
-              (),
-              fun (_y : bool) ->
-                if _y then Call (Symbol, _x, fun (_y : string) -> Value _y)
-                else _checkNums _xs )
+          call (Decide ()) (fun (_y : bool) ->
+              if _y then call (Symbol _x) (fun (_y : string) -> value _y)
+              else _checkNums _xs)
       end
     in
     _checkNums [ "0"; "1"; "2"; "3"; "4"; "5"; "6"; "7"; "8"; "9" ]
@@ -1780,63 +2274,47 @@
   let digit = _digit
   
   let rec _many _x =
-    Call (Decide, (), fun (_y : bool) -> if _y then _x () else Value [])
+    call (Decide ()) (fun (_y : bool) -> if _y then _x () else value [])
   
   let many = _many
   
   let rec _many1 _x =
     _digit () >>= fun _x ->
-    _many _many1 >>= fun _xs -> Value (_op (* @ *) (_x :: []) _xs)
+    _many _many1 >>= fun _xs -> value (_op (* @ *) (_x :: []) _xs)
   
   let many1 = _many1
   
   let rec _expr _x =
     let rec _term _x =
       let rec _factor _x =
-        Call
-          ( Decide,
-            (),
-            fun (_y : bool) ->
-              if _y then _many1 () >>= fun _i -> _toNum _i
-              else
-                Call
-                  ( Symbol,
-                    "(",
-                    fun (_y : string) ->
-                      _expr () >>= fun _j ->
-                      Call (Symbol, ")", fun (_y : string) -> Value _j) ) )
+        call (Decide ()) (fun (_y : bool) ->
+            if _y then _many1 () >>= fun _i -> _toNum _i
+            else
+              call (Symbol "(") (fun (_y : string) ->
+                  _expr () >>= fun _j ->
+                  call (Symbol ")") (fun (_y : string) -> value _j)))
       in
-      Call
-        ( Decide,
-          (),
-          fun (_y : bool) ->
-            if _y then
-              _factor () >>= fun _i ->
-              Call
-                ( Symbol,
-                  "*",
-                  fun (_y : string) -> _term () >>= fun _j -> Value (_i * _j) )
-            else _factor () )
-    in
-    Call
-      ( Decide,
-        (),
-        fun (_y : bool) ->
+      call (Decide ()) (fun (_y : bool) ->
           if _y then
-            _term () >>= fun _i ->
-            Call
-              ( Symbol,
-                "+",
-                fun (_y : string) -> _expr () >>= fun _j -> Value (_i + _j) )
-          else _term () )
+            _factor () >>= fun _i ->
+            call (Symbol "*") (fun (_y : string) ->
+                _term () >>= fun _j -> value (_i * _j))
+          else _factor ())
+    in
+    call (Decide ()) (fun (_y : bool) ->
+        if _y then
+          _term () >>= fun _i ->
+          call (Symbol "+") (fun (_y : string) ->
+              _expr () >>= fun _j -> value (_i + _j))
+        else _term ())
   
   let expr = _expr
   
   let _parseTest =
    fun (() : unit) ->
-    coer_handler coer_refl_ty force_unsafe _allsols
-      ( _parse (_expr ()) >>= fun _b ->
-        _b [ "4"; "3"; "*"; "("; "3"; "+"; "3"; ")" ] )
+    coer_handler coer_refl_ty force_unsafe _allsols (fun () ->
+        _parse (fun () -> _expr ()) >>= fun _b ->
+        _b [ "4"; "3"; "*"; "("; "3"; "+"; "3"; ")" ])
   
   let parseTest = _parseTest
   let _x = _parseTest ()
@@ -1845,26 +2323,44 @@
   codegen/pm-1_fails.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
   
-  type (_, _) eff_internal_effect += Decide : (unit, bool) eff_internal_effect
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
+  
+  type _ Effect.t += Decide : unit -> bool Effect.t
   
   let _two = 2
   let two = _two
@@ -1873,55 +2369,73 @@
   
   type intlist = IntNil | IntCons of (int * intlist);;
   
-  (let rec _concat _x (_x : intlist) =
-     begin match _x with
-     | IntNil -> _x
-     | IntCons (_z, _zs) -> IntCons (_z, _concat _zs _x)
-     end
-   in
-   closed_handler
-     {
-       value_clause = (fun (_x : int) -> IntCons (_x, IntNil));
-       effect_clauses =
-         (fun (type a)
-           (type b)
-           (eff : (a, b) eff_internal_effect)
-           :
-           (a -> (b -> _) -> _)
-         ->
-           match eff with
-           | Decide -> fun (() : unit) _k -> _concat (_k true) (_k false)
-           | _ -> fun _ _ -> assert false);
-     }
-     (fun (_x : intlist) -> _x))
-    (let rec _f _x =
-       Call (Decide, (), fun (_y : bool) -> if _y then Value 2 else Value 3)
-     in
-     _f ())
+  _top_handler (fun () ->
+      value
+        ((let rec _concat _x (_x : intlist) =
+            begin match _x with
+            | IntNil -> _x
+            | IntCons (_z, _zs) -> IntCons (_z, _concat _zs _x)
+            end
+          in
+          closed_handler
+            {
+              value_clause = (fun (_x : int) -> IntCons (_x, IntNil));
+              effect_clauses =
+                (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+                  match op with
+                  | Decide (() : unit) ->
+                      let _k y = resume_copy k y in
+                      _concat (_k true) (_k false)
+                  | _ -> assert false);
+            }
+            (fun (_x : intlist) -> _x)) (fun () ->
+             let rec _f _x =
+               call (Decide ()) (fun (_y : bool) ->
+                   if _y then value 2 else value 3)
+             in
+             _f ())))
   ======================================================================
   codegen/pm-2_passes.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
   
-  type (_, _) eff_internal_effect += Decide : (unit, bool) eff_internal_effect
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
+  
+  type _ Effect.t += Decide : unit -> bool Effect.t
   
   let _two = 2
   let two = _two
@@ -1930,89 +2444,130 @@
   
   type intlist = IntNil | IntCons of (int * intlist);;
   
-  let rec _concat _x (_x : intlist) =
-    begin match _x with
-    | IntNil -> _x
-    | IntCons (_z, _zs) -> IntCons (_z, _concat _zs _x)
-    end
-  in
-  let rec _f _x =
-    let _k =
-     fun (_y : bool) -> if _y then IntCons (2, IntNil) else IntCons (3, IntNil)
-    in
-    _concat (_k true) (_k false)
-  in
-  _f ()
+  _top_handler (fun () ->
+      value
+        (let rec _concat _x (_x : intlist) =
+           begin match _x with
+           | IntNil -> _x
+           | IntCons (_z, _zs) -> IntCons (_z, _concat _zs _x)
+           end
+         in
+         let rec _f _x =
+           let _k =
+            fun (_y : bool) ->
+             if _y then IntCons (2, IntNil) else IntCons (3, IntNil)
+           in
+           _concat (_k true) (_k false)
+         in
+         _f ()))
   ======================================================================
   codegen/pm-3_passes.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
   
-  type (_, _) eff_internal_effect += Decide : (unit, bool) eff_internal_effect
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
+  
+  type _ Effect.t += Decide : unit -> bool Effect.t
   type intlist = IntNil | IntCons of (int * intlist);;
   
-  let rec _concat _x (_x : intlist) =
-    begin match _x with
-    | IntNil -> _x
-    | IntCons (_z, _zs) -> IntCons (_z, _concat _zs _x)
-    end
-  in
-  let _k =
-   fun (_y : bool) ->
-    if _y then
-      let _k =
-       fun (_y : bool) ->
-        if _y then IntCons (10 - 0, IntNil) else IntCons (10 - 5, IntNil)
-      in
-      _concat (_k true) (_k false)
-    else
-      let _k =
-       fun (_y : bool) ->
-        if _y then IntCons (20 - 0, IntNil) else IntCons (20 - 5, IntNil)
-      in
-      _concat (_k true) (_k false)
-  in
-  _concat (_k true) (_k false)
+  _top_handler (fun () ->
+      value
+        (let rec _concat _x (_x : intlist) =
+           begin match _x with
+           | IntNil -> _x
+           | IntCons (_z, _zs) -> IntCons (_z, _concat _zs _x)
+           end
+         in
+         let _k =
+          fun (_y : bool) ->
+           if _y then
+             let _k =
+              fun (_y : bool) ->
+               if _y then IntCons (10 - 0, IntNil) else IntCons (10 - 5, IntNil)
+             in
+             _concat (_k true) (_k false)
+           else
+             let _k =
+              fun (_y : bool) ->
+               if _y then IntCons (20 - 0, IntNil) else IntCons (20 - 5, IntNil)
+             in
+             _concat (_k true) (_k false)
+         in
+         _concat (_k true) (_k false)))
   ======================================================================
   codegen/poly_bind.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
+  
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   
   let _f = fun (_ : 'ty) -> 5
   let f = _f
@@ -2020,27 +2575,45 @@
   codegen/queens.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
   
-  type (_, _) eff_internal_effect += Decide : (unit, bool) eff_internal_effect
-  type (_, _) eff_internal_effect += Fail : (unit, empty) eff_internal_effect
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
+  
+  type _ Effect.t += Decide : unit -> bool Effect.t
+  type _ Effect.t += Fail : unit -> empty Effect.t
   type queen = int * int
   type rows = RowsEmpty | RowsCons of (int * rows)
   type solution = SolutionEmpty | SolutionPlace of ((int * int) * solution)
@@ -2088,9 +2661,10 @@
   let rec _choose _x =
     begin match _x with
     | RowsEmpty ->
-        Call (Fail, (), fun (_y : empty) -> match _y with _ -> assert false)
+        call (Fail ()) (fun (_y : empty) -> match _y with _ -> assert false)
     | RowsCons (_x, _xs') ->
-        Call (Decide, (), fun (_y : bool) -> if _y then Value _x else _choose _xs')
+        call (Decide ()) (fun (_y : bool) ->
+            if _y then value _x else _choose _xs')
     end
   
   let choose = _choose
@@ -2098,7 +2672,7 @@
   let _queens =
    fun (_number_of_queens : int) ->
     let rec _place (_x, _qs) =
-      if _x > _number_of_queens then Value _qs
+      if _x > _number_of_queens then value _qs
       else
         _choose (_available _number_of_queens _x _qs) >>= fun _y ->
         _place (_x + 1, SolutionPlace ((_x, _y), _qs))
@@ -2184,36 +2758,54 @@
        in
        _place (1, SolutionEmpty)
      in
-     Value (_queens _number_of_queens))
+     value (_queens _number_of_queens))
     >>= fun _b ->
     _b (fun (() : unit) ->
-        Call (Fail, (), fun (_y : empty) -> match _y with _ -> assert false))
+        call (Fail ()) (fun (_y : empty) -> match _y with _ -> assert false))
   
   let queens_one_cps = _queens_one_cps
   ======================================================================
   codegen/range.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
   
-  type (_, _) eff_internal_effect += Fetch : (unit, int) eff_internal_effect
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
+  
+  type _ Effect.t += Fetch : unit -> int Effect.t
   type int_list = Nil | Cons of (int * int_list)
   
   let _test =
@@ -2228,14 +2820,9 @@
   
   let test = _test
   
-  type (_, _) eff_internal_effect +=
-    | GeneratorPut : (int, unit) eff_internal_effect
-  
-  type (_, _) eff_internal_effect +=
-    | GeneratorGet : (unit, int) eff_internal_effect
-  
-  type (_, _) eff_internal_effect +=
-    | GeneratorProduce : (int, int) eff_internal_effect
+  type _ Effect.t += GeneratorPut : int -> unit Effect.t
+  type _ Effect.t += GeneratorGet : unit -> int Effect.t
+  type _ Effect.t += GeneratorProduce : int -> int Effect.t
   
   let _testGenerator =
    fun (_m : int) ->
@@ -2249,77 +2836,133 @@
   codegen/rec1.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
+  
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   ;;
   
-  let rec _f _x = () in
-  _f 1
+  _top_handler (fun () ->
+      value
+        (let rec _f _x = () in
+         _f 1))
   ======================================================================
   codegen/rec2.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
+  
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   ;;
   
-  10
+  _top_handler (fun () -> value 10)
   ======================================================================
   codegen/redefine_local.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
   
-  type (_, _) eff_internal_effect += Ping : (unit, unit) eff_internal_effect
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
+  
+  type _ Effect.t += Ping : unit -> unit Effect.t
   
   let _test_simple = fun (_x : 'ty) -> ((), 1)
   let test_simple = _test_simple
@@ -2329,67 +2972,102 @@
   codegen/reuse_toplevel_handler.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
+  
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   
   let _h =
    fun _cmd ->
     handler
       {
-        value_clause = (fun (_x : 'ty) -> Value _x);
+        value_clause = (fun (_x : 'ty) -> value _x);
         effect_clauses =
-          (fun (type a)
-            (type b)
-            (eff : (a, b) eff_internal_effect)
-            :
-            (a -> (b -> _) -> _)
-          -> match eff with eff' -> fun arg k -> Call (eff', arg, k));
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with _ -> forward op k);
       }
-      (fun (_x : 'ty) -> Value _x)
+      (fun (_x : 'ty) -> value _x)
       _cmd
   
   let h = _h;;
   
-  coer_hand_to_fun coer_refl_ty force_unsafe _h 1;;
-  coer_hand_to_fun coer_refl_ty force_unsafe _h (1, 2)
+  _top_handler (fun () -> value (coer_hand_to_fun coer_refl_ty force_unsafe _h 1))
+  ;;
+  
+  _top_handler (fun () ->
+      value (coer_hand_to_fun coer_refl_ty force_unsafe _h (1, 2)))
   ======================================================================
   codegen/substitution.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
+  
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   
   let _decide_func = fun (_bl : bool) -> if _bl then 10 else 20
   let decide_func = _decide_func
@@ -2397,398 +3075,654 @@
   codegen/test-handle_effect_skip.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
+  
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   ;;
   
-  Call (Print, "hello\n", fun (_y : unit) -> Value 42)
+  _top_handler (fun () -> call (Print "hello\n") (fun (_y : unit) -> value 42))
   ======================================================================
   codegen/test1.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
   
-  type (_, _) eff_internal_effect += Op : (int, int) eff_internal_effect
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
+  
+  type _ Effect.t += Op : int -> int Effect.t
   ======================================================================
   codegen/test10.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
   
-  type (_, _) eff_internal_effect += Op : (int, int) eff_internal_effect
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
+  
+  type _ Effect.t += Op : int -> int Effect.t
   ======================================================================
   codegen/test11.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
   
-  type (_, _) eff_internal_effect += Op1 : (int, int) eff_internal_effect
-  type (_, _) eff_internal_effect += Op2 : (int, int) eff_internal_effect
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
+  
+  type _ Effect.t += Op1 : int -> int Effect.t
+  type _ Effect.t += Op2 : int -> int Effect.t
   ======================================================================
   codegen/test12.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
   
-  type (_, _) eff_internal_effect += Op1 : (int, int) eff_internal_effect
-  type (_, _) eff_internal_effect += Op2 : (int, int) eff_internal_effect;;
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   
-  handler
-    {
-      value_clause = (fun (_x : int) -> Value _x);
-      effect_clauses =
-        (fun (type a)
-          (type b)
-          (eff : (a, b) eff_internal_effect)
-          :
-          (a -> (b -> _) -> _)
-        ->
-          match eff with
-          | Op1 -> fun (_n : int) _k -> Value 1
-          | Op2 -> fun (_n : int) _k -> Value 2
-          | eff' -> fun arg k -> Call (eff', arg, k));
-    }
-    (fun (_x : int) -> Value _x)
+  type _ Effect.t += Op1 : int -> int Effect.t
+  type _ Effect.t += Op2 : int -> int Effect.t;;
+  
+  _top_handler (fun () ->
+      value
+        (handler
+           {
+             value_clause = (fun (_x : int) -> value _x);
+             effect_clauses =
+               (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+                 match op with
+                 | Op1 (_n : int) ->
+                     let _k y = resume k y in
+                     value 1
+                 | Op2 (_n : int) ->
+                     let _k y = resume k y in
+                     value 2
+                 | _ -> forward op k);
+           }
+           (fun (_x : int) -> value _x)))
   ======================================================================
   codegen/test13.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
   
-  type (_, _) eff_internal_effect += Op1 : (int, int) eff_internal_effect
-  type (_, _) eff_internal_effect += Op2 : (int, int) eff_internal_effect;;
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   
-  1
+  type _ Effect.t += Op1 : int -> int Effect.t
+  type _ Effect.t += Op2 : int -> int Effect.t;;
+  
+  _top_handler (fun () -> value 1)
   ======================================================================
   codegen/test14.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
+  
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   
   type integer = int
-  type (_, _) eff_internal_effect += Op : (unit, int) eff_internal_effect;;
+  type _ Effect.t += Op : unit -> int Effect.t;;
   
-  fun (_y : int) -> Call (Op, (), fun (_y : int) -> Value (_y + _y))
+  _top_handler (fun () ->
+      value (fun (_y : int) -> call (Op ()) (fun (_y : int) -> value (_y + _y))))
   ======================================================================
   codegen/test15.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
+  
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   
   type foo = A | B of bar
   and bar = { x : foo }
   
-  type (_, _) eff_internal_effect += Op1 : (int, bar) eff_internal_effect
-  type (_, _) eff_internal_effect += Op2 : (bar, foo) eff_internal_effect
-  type (_, _) eff_internal_effect += Op3 : (foo, int) eff_internal_effect;;
+  type _ Effect.t += Op1 : int -> bar Effect.t
+  type _ Effect.t += Op2 : bar -> foo Effect.t
+  type _ Effect.t += Op3 : foo -> int Effect.t;;
   
-  fun (_a : int) ->
-    Call
-      ( Op1,
-        10,
-        fun (_y : bar) ->
-          Call
-            ( Op2,
-              _y,
-              fun (_y : foo) -> Call (Op3, _y, fun (_y : int) -> Value (_a + _y))
-            ) )
+  _top_handler (fun () ->
+      value (fun (_a : int) ->
+          call (Op1 10) (fun (_y : bar) ->
+              call (Op2 _y) (fun (_y : foo) ->
+                  call (Op3 _y) (fun (_y : int) -> value (_a + _y))))))
   ======================================================================
   codegen/test16.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
   
-  type (_, _) eff_internal_effect += Get : (unit, int) eff_internal_effect
-  type (_, _) eff_internal_effect += Put : (int, unit) eff_internal_effect;;
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   
-  let rec _loop _x (_x : int) = if 0 < _x then _loop (_x - 1) (_x + 1) else () in
-  _loop 10 0
+  type _ Effect.t += Get : unit -> int Effect.t
+  type _ Effect.t += Put : int -> unit Effect.t;;
+  
+  _top_handler (fun () ->
+      value
+        (let rec _loop _x (_x : int) =
+           if 0 < _x then _loop (_x - 1) (_x + 1) else ()
+         in
+         _loop 10 0))
   ======================================================================
   codegen/test17.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
+  
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   
   type my_ty = Cons of my_ty;;
   
-  fun (Cons _argmnt : my_ty) -> Cons _argmnt
+  _top_handler (fun () -> value (fun (Cons _argmnt : my_ty) -> Cons _argmnt))
   ======================================================================
   codegen/test18.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
+  
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   
   type nat = Zero | Succ of nat;;
   
-  let rec _add _x (_x : nat) =
-    begin match _x with Zero -> _x | Succ _n -> Succ (_add _x _n)
-    end
-  in
-  _add
+  _top_handler (fun () ->
+      value
+        (let rec _add _x (_x : nat) =
+           begin match _x with Zero -> _x | Succ _n -> Succ (_add _x _n)
+           end
+         in
+         _add))
   ======================================================================
   codegen/test19.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
+  
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   
   type nat = Zero | Succ of nat;;
   
-  fun ((_w, _k, _num) : nat * nat * int) (_x : nat * nat * int) ->
-    begin match _x with
-    | Zero, Zero, 0 -> (_w, _k, Zero, 0, 0)
-    | Zero, _z, _n -> (Zero, _z, Zero, _num, _n)
-    | _x, Zero, _n -> (Zero, _w, _x, 1, _n)
-    | _, _, _ -> (Zero, Zero, Zero, 0, 0)
-    end
+  _top_handler (fun () ->
+      value (fun ((_w, _k, _num) : nat * nat * int) (_x : nat * nat * int) ->
+          begin match _x with
+          | Zero, Zero, 0 -> (_w, _k, Zero, 0, 0)
+          | Zero, _z, _n -> (Zero, _z, Zero, _num, _n)
+          | _x, Zero, _n -> (Zero, _w, _x, 1, _n)
+          | _, _, _ -> (Zero, Zero, Zero, 0, 0)
+          end))
   ======================================================================
   codegen/test2.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
   
-  type (_, _) eff_internal_effect += Op : (int, int) eff_internal_effect
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
+  
+  type _ Effect.t += Op : int -> int Effect.t
   ======================================================================
   codegen/test20.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
+  
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   
   let rec _even _x = _x = 0 || _odd (_x - 1)
   and _odd _x = if _x = 0 then false else _even (_x - 1)
@@ -2798,256 +3732,415 @@
   codegen/test21.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
+  
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   ;;
   
-  1, true
+  _top_handler (fun () -> value (1, true))
   ======================================================================
   codegen/test3.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
+  
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   ;;
   
-  handler
-    {
-      value_clause = (fun (_x : 'ty) -> Value _x);
-      effect_clauses =
-        (fun (type a)
-          (type b)
-          (eff : (a, b) eff_internal_effect)
-          :
-          (a -> (b -> _) -> _)
-        -> match eff with eff' -> fun arg k -> Call (eff', arg, k));
-    }
-    (fun (_x : 'ty) -> Value _x)
+  _top_handler (fun () ->
+      value
+        (handler
+           {
+             value_clause = (fun (_x : 'ty) -> value _x);
+             effect_clauses =
+               (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+                 match op with _ -> forward op k);
+           }
+           (fun (_x : 'ty) -> value _x)))
   ======================================================================
   codegen/test4.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
+  
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   ;;
   
-  1
+  _top_handler (fun () -> value 1)
   ======================================================================
   codegen/test5.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
   
-  type (_, _) eff_internal_effect += Op : (int, int) eff_internal_effect;;
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   
-  handler
-    {
-      value_clause = (fun (_id : int) -> Value _id);
-      effect_clauses =
-        (fun (type a)
-          (type b)
-          (eff : (a, b) eff_internal_effect)
-          :
-          (a -> (b -> _) -> _)
-        ->
-          match eff with
-          | Op -> fun (_n : int) _k -> Value 2
-          | eff' -> fun arg k -> Call (eff', arg, k));
-    }
-    (fun (_x : int) -> Value _x)
+  type _ Effect.t += Op : int -> int Effect.t;;
+  
+  _top_handler (fun () ->
+      value
+        (handler
+           {
+             value_clause = (fun (_id : int) -> value _id);
+             effect_clauses =
+               (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+                 match op with
+                 | Op (_n : int) ->
+                     let _k y = resume k y in
+                     value 2
+                 | _ -> forward op k);
+           }
+           (fun (_x : int) -> value _x)))
   ======================================================================
   codegen/test6.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
   
-  type (_, _) eff_internal_effect += Op : (int, int) eff_internal_effect;;
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   
-  1
+  type _ Effect.t += Op : int -> int Effect.t;;
+  
+  _top_handler (fun () -> value 1)
   ======================================================================
   codegen/test7.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
   
-  type (_, _) eff_internal_effect += Op : (int, int) eff_internal_effect;;
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   
-  2
+  type _ Effect.t += Op : int -> int Effect.t;;
+  
+  _top_handler (fun () -> value 2)
   ======================================================================
   codegen/test8.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
   
-  type (_, _) eff_internal_effect += Op : (int, int) eff_internal_effect;;
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   
-  2
+  type _ Effect.t += Op : int -> int Effect.t;;
+  
+  _top_handler (fun () -> value 2)
   ======================================================================
   codegen/test9.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
   
-  type (_, _) eff_internal_effect += Op : (int, int) eff_internal_effect;;
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   
-  1
+  type _ Effect.t += Op : int -> int Effect.t;;
+  
+  _top_handler (fun () -> value 1)
   ======================================================================
   codegen/top-letrec_fails.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
   
-  type (_, _) eff_internal_effect += Decide : (unit, bool) eff_internal_effect
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
+  
+  type _ Effect.t += Decide : unit -> bool Effect.t
   type intlist = IntNil | IntCons of (int * intlist)
   
   let rec _concat _x (_x : intlist) =
@@ -3058,32 +4151,50 @@
   
   let concat = _concat;;
   
-  IntNil
+  _top_handler (fun () -> value IntNil)
   ======================================================================
   codegen/tree.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
+  
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
   
   type tree = Empty | Node of (tree * int * tree)
-  type (_, _) eff_internal_effect += Choose : (unit, bool) eff_internal_effect
+  type _ Effect.t += Choose : unit -> bool Effect.t
   
   let _tester =
    fun (_k : int) ->
@@ -3202,7 +4313,7 @@
   
   let test_general_loop = _test_general_loop
   
-  type (_, _) eff_internal_effect += Get : (unit, int) eff_internal_effect
+  type _ Effect.t += Get : unit -> int Effect.t
   
   let _absurd = fun (_void : 'ty) -> match _void with _ -> assert false
   let absurd = _absurd
@@ -3219,7 +4330,7 @@
     _maxl 0
       (let rec _explore (_x, _k) =
          begin match _x with
-         | Empty -> Call (Get, (), fun (_y : int) -> _k _y)
+         | Empty -> call (Get ()) (fun (_y : int) -> _k _y)
          | Node (_left, _x, _right) ->
              let _k =
               fun (_y : bool) ->
@@ -3230,8 +4341,8 @@
                  let _b = _op _x in
                  _explore (_right, fun (_b : int) -> _k (_b _b))
              in
-             (_k true >>= fun _b -> Value (_op (* @ *) _b)) >>= fun _b ->
-             _k false >>= fun _b -> Value (_b _b)
+             (_k true >>= fun _b -> value (_op (* @ *) _b)) >>= fun _b ->
+             _k false >>= fun _b -> value (_b _b)
          end
        in
        let rec _explore (_x, _k) =
@@ -3245,24 +4356,23 @@
                         value_clause =
                           (fun (_y : intlist) -> fun (_ : intlist) -> _y);
                         effect_clauses =
-                          (fun (type a)
-                            (type b)
-                            (eff : (a, b) eff_internal_effect)
-                            :
-                            (a -> (b -> _) -> _)
+                          (fun (type c)
+                            (op : c Effect.t)
+                            (k : (c, _) continuation)
                           ->
-                            match eff with
-                            | Get ->
-                                fun (() : unit) _k ->
-                                  fun (_s : intlist) ->
-                                   begin match _s with
-                                   | Cons (_x, _rest) -> _k _x _rest
-                                   | Nil -> Nil
-                                   end
-                            | _ -> fun _ _ -> assert false);
+                            match op with
+                            | Get (() : unit) ->
+                                let _k y = resume_copy k y in
+                                fun (_s : intlist) ->
+                                  begin match _s with
+                                  | Cons (_x, _rest) -> _k _x _rest
+                                  | Nil -> Nil
+                                  end
+                            | _ -> assert false);
                       }
                       (fun (_x : intlist -> intlist) -> _x))
-                     (_k _x) _rest
+                     (fun () -> _k _x)
+                     _rest
                | Nil -> Nil
                end
          | Node (_left, _x, _right) ->
@@ -3287,47 +4397,39 @@
                                let _y = _b _b in
                                fun (_ : intlist) -> _y);
                            effect_clauses =
-                             (fun (type a)
-                               (type b)
-                               (eff : (a, b) eff_internal_effect)
-                               :
-                               (a -> (b -> _) -> _)
+                             (fun (type c)
+                               (op : c Effect.t)
+                               (k : (c, _) continuation)
                              ->
-                               match eff with
-                               | Get ->
-                                   fun (() : unit) _k ->
-                                     fun (_s : intlist) ->
-                                      begin match _s with
-                                      | Cons (_x, _rest) -> _k _x _rest
-                                      | Nil -> Nil
-                                      end
-                               | _ -> fun _ _ -> assert false);
+                               match op with
+                               | Get (() : unit) ->
+                                   let _k y = resume_copy k y in
+                                   fun (_s : intlist) ->
+                                     begin match _s with
+                                     | Cons (_x, _rest) -> _k _x _rest
+                                     | Nil -> Nil
+                                     end
+                               | _ -> assert false);
                          }
-                         (fun (_x : intlist -> intlist) -> _x))
-                        (_k false));
+                         (fun (_x : intlist -> intlist) -> _x)) (fun () ->
+                          _k false));
                   effect_clauses =
-                    (fun (type a)
-                      (type b)
-                      (eff : (a, b) eff_internal_effect)
-                      :
-                      (a -> (b -> _) -> _)
-                    ->
-                      match eff with
-                      | Get ->
-                          fun (() : unit) _k ->
-                            fun (_s : intlist) ->
-                             begin match _s with
-                             | Cons (_x, _rest) -> _k _x _rest
-                             | Nil -> Nil
-                             end
-                      | _ -> fun _ _ -> assert false);
+                    (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+                      match op with
+                      | Get (() : unit) ->
+                          let _k y = resume_copy k y in
+                          fun (_s : intlist) ->
+                            begin match _s with
+                            | Cons (_x, _rest) -> _k _x _rest
+                            | Nil -> Nil
+                            end
+                      | _ -> assert false);
                 }
-                (fun (_x : intlist -> intlist) -> _x))
-               (_k true)
+                (fun (_x : intlist -> intlist) -> _x)) (fun () -> _k true)
          end
        in
        _explore
-         (_tester _m, fun (_x : int) -> Value (Cons (_x, Nil)))
+         (_tester _m, fun (_x : int) -> value (Cons (_x, Nil)))
          (_populate_leafs 0 154))
   
   let test_leaf_state = _test_leaf_state
@@ -3351,7 +4453,7 @@
           + _maxl 0
               (let rec _explore (_x, _k) =
                  begin match _x with
-                 | Empty -> Call (Get, (), fun (_y : int) -> _k _y)
+                 | Empty -> call (Get ()) (fun (_y : int) -> _k _y)
                  | Node (_left, _x, _right) ->
                      let _k =
                       fun (_y : bool) ->
@@ -3362,8 +4464,8 @@
                          let _b = _op _x in
                          _explore (_right, fun (_b : int) -> _k (_b _b))
                      in
-                     (_k true >>= fun _b -> Value (_op (* @ *) _b)) >>= fun _b ->
-                     _k false >>= fun _b -> Value (_b _b)
+                     (_k true >>= fun _b -> value (_op (* @ *) _b)) >>= fun _b ->
+                     _k false >>= fun _b -> value (_b _b)
                  end
                in
                let rec _explore (_x, _k) =
@@ -3377,24 +4479,23 @@
                                 value_clause =
                                   (fun (_y : intlist) -> fun (_ : intlist) -> _y);
                                 effect_clauses =
-                                  (fun (type a)
-                                    (type b)
-                                    (eff : (a, b) eff_internal_effect)
-                                    :
-                                    (a -> (b -> _) -> _)
+                                  (fun (type c)
+                                    (op : c Effect.t)
+                                    (k : (c, _) continuation)
                                   ->
-                                    match eff with
-                                    | Get ->
-                                        fun (() : unit) _k ->
-                                          fun (_s : intlist) ->
-                                           begin match _s with
-                                           | Cons (_x, _rest) -> _k _x _rest
-                                           | Nil -> Nil
-                                           end
-                                    | _ -> fun _ _ -> assert false);
+                                    match op with
+                                    | Get (() : unit) ->
+                                        let _k y = resume_copy k y in
+                                        fun (_s : intlist) ->
+                                          begin match _s with
+                                          | Cons (_x, _rest) -> _k _x _rest
+                                          | Nil -> Nil
+                                          end
+                                    | _ -> assert false);
                               }
                               (fun (_x : intlist -> intlist) -> _x))
-                             (_k _x) _rest
+                             (fun () -> _k _x)
+                             _rest
                        | Nil -> Nil
                        end
                  | Node (_left, _x, _right) ->
@@ -3419,54 +4520,49 @@
                                        let _y = _b _b in
                                        fun (_ : intlist) -> _y);
                                    effect_clauses =
-                                     (fun (type a)
-                                       (type b)
-                                       (eff : (a, b) eff_internal_effect)
-                                       :
-                                       (a -> (b -> _) -> _)
+                                     (fun (type c)
+                                       (op : c Effect.t)
+                                       (k : (c, _) continuation)
                                      ->
-                                       match eff with
-                                       | Get ->
-                                           fun (() : unit) _k ->
-                                             fun (_s : intlist) ->
-                                              begin match _s with
-                                              | Cons (_x, _rest) -> _k _x _rest
-                                              | Nil -> Nil
-                                              end
-                                       | _ -> fun _ _ -> assert false);
+                                       match op with
+                                       | Get (() : unit) ->
+                                           let _k y = resume_copy k y in
+                                           fun (_s : intlist) ->
+                                             begin match _s with
+                                             | Cons (_x, _rest) -> _k _x _rest
+                                             | Nil -> Nil
+                                             end
+                                       | _ -> assert false);
                                  }
-                                 (fun (_x : intlist -> intlist) -> _x))
-                                (_k false));
+                                 (fun (_x : intlist -> intlist) -> _x)) (fun () ->
+                                  _k false));
                           effect_clauses =
-                            (fun (type a)
-                              (type b)
-                              (eff : (a, b) eff_internal_effect)
-                              :
-                              (a -> (b -> _) -> _)
+                            (fun (type c)
+                              (op : c Effect.t)
+                              (k : (c, _) continuation)
                             ->
-                              match eff with
-                              | Get ->
-                                  fun (() : unit) _k ->
-                                    fun (_s : intlist) ->
-                                     begin match _s with
-                                     | Cons (_x, _rest) -> _k _x _rest
-                                     | Nil -> Nil
-                                     end
-                              | _ -> fun _ _ -> assert false);
+                              match op with
+                              | Get (() : unit) ->
+                                  let _k y = resume_copy k y in
+                                  fun (_s : intlist) ->
+                                    begin match _s with
+                                    | Cons (_x, _rest) -> _k _x _rest
+                                    | Nil -> Nil
+                                    end
+                              | _ -> assert false);
                         }
-                        (fun (_x : intlist -> intlist) -> _x))
-                       (_k true)
+                        (fun (_x : intlist -> intlist) -> _x)) (fun () -> _k true)
                  end
                in
                _explore
-                 (____t, fun (_x : int) -> Value (Cons (_x, Nil)))
+                 (____t, fun (_x : int) -> value (Cons (_x, Nil)))
                  ____leafs))
     in
     _looper 100 0
   
   let test_leaf_state_loop = _test_leaf_state_loop
   
-  type (_, _) eff_internal_effect += Set : (int, unit) eff_internal_effect
+  type _ Effect.t += Set : int -> unit Effect.t
   
   let _test_leaf_state_update =
    fun (_m : int) ->
@@ -3477,23 +4573,22 @@
     _maxl 0
       (let rec _explore (_x, _k) =
          begin match _x with
-         | Empty -> Call (Get, (), fun (_y : int) -> _k _y)
+         | Empty -> call (Get ()) (fun (_y : int) -> _k _y)
          | Node (_left, _x, _right) ->
-             Call
-               ( Set,
-                 _x * _x,
-                 fun (_y : unit) ->
-                   let _k =
-                    fun (_y : bool) ->
-                     if _y then
-                       let _b = _op _x in
-                       _explore (_left, fun (_b : int) -> _k (_b _b))
-                     else
-                       let _b = _op _x in
-                       _explore (_right, fun (_b : int) -> _k (_b _b))
-                   in
-                   (_k true >>= fun _b -> Value (_op (* @ *) _b)) >>= fun _b ->
-                   _k false >>= fun _b -> Value (_b _b) )
+             call
+               (Set (_x * _x))
+               (fun (_y : unit) ->
+                 let _k =
+                  fun (_y : bool) ->
+                   if _y then
+                     let _b = _op _x in
+                     _explore (_left, fun (_b : int) -> _k (_b _b))
+                   else
+                     let _b = _op _x in
+                     _explore (_right, fun (_b : int) -> _k (_b _b))
+                 in
+                 (_k true >>= fun _b -> value (_op (* @ *) _b)) >>= fun _b ->
+                 _k false >>= fun _b -> value (_b _b))
          end
        in
        let rec _explore (_x, _k) (_x : int) =
@@ -3503,19 +4598,19 @@
                 {
                   value_clause = (fun (_y : intlist) -> fun (_ : int) -> _y);
                   effect_clauses =
-                    (fun (type a)
-                      (type b)
-                      (eff : (a, b) eff_internal_effect)
-                      :
-                      (a -> (b -> _) -> _)
-                    ->
-                      match eff with
-                      | Get -> fun (() : unit) _k -> fun (_s : int) -> _k _s _s
-                      | Set -> fun (_s : int) _k -> fun (_ : int) -> _k () _s
-                      | _ -> fun _ _ -> assert false);
+                    (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+                      match op with
+                      | Get (() : unit) ->
+                          let _k y = resume_copy k y in
+                          fun (_s : int) -> _k _s _s
+                      | Set (_s : int) ->
+                          let _k y = resume_copy k y in
+                          fun (_ : int) -> _k () _s
+                      | _ -> assert false);
                 }
                 (fun (_x : int -> intlist) -> _x))
-               (_k _x) _x
+               (fun () -> _k _x)
+               _x
          | Node (_left, _x, _right) ->
              (let _k =
                fun (_y : bool) ->
@@ -3538,40 +4633,36 @@
                                 let _y = _b _b in
                                 fun (_ : int) -> _y);
                             effect_clauses =
-                              (fun (type a)
-                                (type b)
-                                (eff : (a, b) eff_internal_effect)
-                                :
-                                (a -> (b -> _) -> _)
+                              (fun (type c)
+                                (op : c Effect.t)
+                                (k : (c, _) continuation)
                               ->
-                                match eff with
-                                | Get ->
-                                    fun (() : unit) _k ->
-                                      fun (_s : int) -> _k _s _s
-                                | Set ->
-                                    fun (_s : int) _k -> fun (_ : int) -> _k () _s
-                                | _ -> fun _ _ -> assert false);
+                                match op with
+                                | Get (() : unit) ->
+                                    let _k y = resume_copy k y in
+                                    fun (_s : int) -> _k _s _s
+                                | Set (_s : int) ->
+                                    let _k y = resume_copy k y in
+                                    fun (_ : int) -> _k () _s
+                                | _ -> assert false);
                           }
-                          (fun (_x : int -> intlist) -> _x))
-                         (_k false));
+                          (fun (_x : int -> intlist) -> _x)) (fun () -> _k false));
                    effect_clauses =
-                     (fun (type a)
-                       (type b)
-                       (eff : (a, b) eff_internal_effect)
-                       :
-                       (a -> (b -> _) -> _)
-                     ->
-                       match eff with
-                       | Get -> fun (() : unit) _k -> fun (_s : int) -> _k _s _s
-                       | Set -> fun (_s : int) _k -> fun (_ : int) -> _k () _s
-                       | _ -> fun _ _ -> assert false);
+                     (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+                       match op with
+                       | Get (() : unit) ->
+                           let _k y = resume_copy k y in
+                           fun (_s : int) -> _k _s _s
+                       | Set (_s : int) ->
+                           let _k y = resume_copy k y in
+                           fun (_ : int) -> _k () _s
+                       | _ -> assert false);
                  }
-                 (fun (_x : int -> intlist) -> _x))
-                (_k true))
+                 (fun (_x : int -> intlist) -> _x)) (fun () -> _k true))
                (_x * _x)
          end
        in
-       _explore (_tester _m, fun (_x : int) -> Value (Cons (_x, Nil))) (( ~- ) 1))
+       _explore (_tester _m, fun (_x : int) -> value (Cons (_x, Nil))) (( ~- ) 1))
   
   let test_leaf_state_update = _test_leaf_state_update
   
@@ -3590,24 +4681,23 @@
           + _maxl 0
               (let rec _explore (_x, _k) =
                  begin match _x with
-                 | Empty -> Call (Get, (), fun (_y : int) -> _k _y)
+                 | Empty -> call (Get ()) (fun (_y : int) -> _k _y)
                  | Node (_left, _x, _right) ->
-                     Call
-                       ( Set,
-                         _x * _x,
-                         fun (_y : unit) ->
-                           let _k =
-                            fun (_y : bool) ->
-                             if _y then
-                               let _b = _op _x in
-                               _explore (_left, fun (_b : int) -> _k (_b _b))
-                             else
-                               let _b = _op _x in
-                               _explore (_right, fun (_b : int) -> _k (_b _b))
-                           in
-                           (_k true >>= fun _b -> Value (_op (* @ *) _b))
-                           >>= fun _b ->
-                           _k false >>= fun _b -> Value (_b _b) )
+                     call
+                       (Set (_x * _x))
+                       (fun (_y : unit) ->
+                         let _k =
+                          fun (_y : bool) ->
+                           if _y then
+                             let _b = _op _x in
+                             _explore (_left, fun (_b : int) -> _k (_b _b))
+                           else
+                             let _b = _op _x in
+                             _explore (_right, fun (_b : int) -> _k (_b _b))
+                         in
+                         (_k true >>= fun _b -> value (_op (* @ *) _b))
+                         >>= fun _b ->
+                         _k false >>= fun _b -> value (_b _b))
                  end
                in
                let rec _explore (_x, _k) (_x : int) =
@@ -3618,21 +4708,22 @@
                           value_clause =
                             (fun (_y : intlist) -> fun (_ : int) -> _y);
                           effect_clauses =
-                            (fun (type a)
-                              (type b)
-                              (eff : (a, b) eff_internal_effect)
-                              :
-                              (a -> (b -> _) -> _)
+                            (fun (type c)
+                              (op : c Effect.t)
+                              (k : (c, _) continuation)
                             ->
-                              match eff with
-                              | Get ->
-                                  fun (() : unit) _k -> fun (_s : int) -> _k _s _s
-                              | Set ->
-                                  fun (_s : int) _k -> fun (_ : int) -> _k () _s
-                              | _ -> fun _ _ -> assert false);
+                              match op with
+                              | Get (() : unit) ->
+                                  let _k y = resume_copy k y in
+                                  fun (_s : int) -> _k _s _s
+                              | Set (_s : int) ->
+                                  let _k y = resume_copy k y in
+                                  fun (_ : int) -> _k () _s
+                              | _ -> assert false);
                         }
                         (fun (_x : int -> intlist) -> _x))
-                       (_k _x) _x
+                       (fun () -> _k _x)
+                       _x
                  | Node (_left, _x, _right) ->
                      (let _k =
                        fun (_y : bool) ->
@@ -3655,45 +4746,41 @@
                                         let _y = _b _b in
                                         fun (_ : int) -> _y);
                                     effect_clauses =
-                                      (fun (type a)
-                                        (type b)
-                                        (eff : (a, b) eff_internal_effect)
-                                        :
-                                        (a -> (b -> _) -> _)
+                                      (fun (type c)
+                                        (op : c Effect.t)
+                                        (k : (c, _) continuation)
                                       ->
-                                        match eff with
-                                        | Get ->
-                                            fun (() : unit) _k ->
-                                              fun (_s : int) -> _k _s _s
-                                        | Set ->
-                                            fun (_s : int) _k ->
-                                              fun (_ : int) -> _k () _s
-                                        | _ -> fun _ _ -> assert false);
+                                        match op with
+                                        | Get (() : unit) ->
+                                            let _k y = resume_copy k y in
+                                            fun (_s : int) -> _k _s _s
+                                        | Set (_s : int) ->
+                                            let _k y = resume_copy k y in
+                                            fun (_ : int) -> _k () _s
+                                        | _ -> assert false);
                                   }
-                                  (fun (_x : int -> intlist) -> _x))
-                                 (_k false));
+                                  (fun (_x : int -> intlist) -> _x)) (fun () ->
+                                   _k false));
                            effect_clauses =
-                             (fun (type a)
-                               (type b)
-                               (eff : (a, b) eff_internal_effect)
-                               :
-                               (a -> (b -> _) -> _)
+                             (fun (type c)
+                               (op : c Effect.t)
+                               (k : (c, _) continuation)
                              ->
-                               match eff with
-                               | Get ->
-                                   fun (() : unit) _k ->
-                                     fun (_s : int) -> _k _s _s
-                               | Set ->
-                                   fun (_s : int) _k -> fun (_ : int) -> _k () _s
-                               | _ -> fun _ _ -> assert false);
+                               match op with
+                               | Get (() : unit) ->
+                                   let _k y = resume_copy k y in
+                                   fun (_s : int) -> _k _s _s
+                               | Set (_s : int) ->
+                                   let _k y = resume_copy k y in
+                                   fun (_ : int) -> _k () _s
+                               | _ -> assert false);
                          }
-                         (fun (_x : int -> intlist) -> _x))
-                        (_k true))
+                         (fun (_x : int -> intlist) -> _x)) (fun () -> _k true))
                        (_x * _x)
                  end
                in
                _explore
-                 (____t, fun (_x : int) -> Value (Cons (_x, Nil)))
+                 (____t, fun (_x : int) -> value (Cons (_x, Nil)))
                  (( ~- ) 1)))
     in
     _looper 100 0
@@ -3773,34 +4860,56 @@
   codegen/two_inputs.eff
   ----------------------------------------------------------------------
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Print : (string, unit) eff_internal_effect
+  type _ Effect.t += Print : string -> unit Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Read : (unit, string) eff_internal_effect
+  type _ Effect.t += Read : unit -> string Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += Raise : (string, empty) eff_internal_effect
+  type _ Effect.t += Raise : string -> empty Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect += RandomInt : (int, int) eff_internal_effect
+  type _ Effect.t += RandomInt : int -> int Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | RandomFloat : (float, float) eff_internal_effect
+  type _ Effect.t += RandomFloat : float -> float Effect.t
   
   (* primitive effect *)
-  type (_, _) eff_internal_effect +=
-    | Write : (string * string, unit) eff_internal_effect
+  type _ Effect.t += Write : (string * string) -> unit Effect.t
   
-  type (_, _) eff_internal_effect += Decide : (unit, bool) eff_internal_effect
+  let _top_handler c =
+    closed_handler
+      {
+        value_clause = (fun x -> x);
+        effect_clauses =
+          (fun (type c) (op : c Effect.t) (k : (c, _) continuation) ->
+            match op with
+            | Print s ->
+                print_string s;
+                resume k ()
+            | Read () -> resume k (read_line ())
+            | Raise _ -> failwith "Not supported"
+            | RandomInt i -> resume k (Random.int i)
+            | RandomFloat f -> resume k (Random.float f)
+            | Write _ -> failwith "Not supported"
+            | _ -> failwith "Unhandled operation");
+      }
+      (fun x -> x)
+      c
+  
+  type _ Effect.t += Decide : unit -> bool Effect.t
   type int_list = Nil | Cons of (int * int_list);;
   
-  let rec _op (* @ *) _x (_ys : int_list) =
-    begin match _x with
-    | Nil -> _ys
-    | Cons (_x, _xs) -> Cons (_x, _op (* @ *) _xs _ys)
-    end
-  in
-  let _k = fun (_y : bool) -> if _y then Cons (10, Nil) else Cons (20, Nil) in
-  _op (* @ *) (_k true) (_k false)
+  _top_handler (fun () ->
+      value
+        (let rec _op (* @ *) _x (_ys : int_list) =
+           begin match _x with
+           | Nil -> _ys
+           | Cons (_x, _xs) -> Cons (_x, _op (* @ *) _xs _ys)
+           end
+         in
+         let _k =
+          fun (_y : bool) -> if _y then Cons (10, Nil) else Cons (20, Nil)
+         in
+         _op (* @ *) (_k true) (_k false)))
 -------------------------------------------------------------------------------
