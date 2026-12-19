@@ -20,5 +20,4 @@ docs/try/jseff.bc.js
 # Dune takes care of merlin
 .merlin
 
-misc/code-generation-benchmarks/generate-graphs/tables/*.table
 graphs.exe

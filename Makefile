@@ -18,18 +18,6 @@ test: default
 	dune runtest
 .PHONY: test
 
-generate_benchmarks: 
-	dune build @generate_benchmarks --auto-promote
-.PHONY: generate_benchmark 
-
-benchmark: 
-	dune build @benchmark --auto-promote
-.PHONY: benchmark 
-
-graphs: 
-	cd misc/code-generation-benchmarks/generate-graphs && dune build . --auto-promote && ./graphs.exe
-.PHONY: graphs
-
 install: release
 	dune install
 .PHONY: install
