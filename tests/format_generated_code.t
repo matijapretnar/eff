@@ -247,7 +247,9 @@
         (),
         fun (_y : int) ->
           if _y = 0 then Value _y
-          else Call (CountPut, _y - 1, fun (_y : unit) -> _count ()) )
+          else
+            Call (CountPut, _y - 1, fun (_y : unit) -> Value _y) >>= fun _ ->
+            _count () )
   
   let count = _count
   
@@ -404,7 +406,7 @@
     force_unsafe
       ((handler
           {
-            value_clause = (fun (_x : 'ty) -> Value Empty);
+            value_clause = (fun (_ : 'ty) -> Value Empty);
             effect_clauses =
               (fun (type a)
                 (type b)
@@ -710,7 +712,7 @@
                       end ) )
       end
     in
-    _interp (_createCase _n, fun (_x : int) -> fun (_ : int) -> _x) _n
+    _interp (_createCase _n, fun (_y : int) -> fun (_ : int) -> _y) _n
   
   let testState = _testState
   
@@ -772,7 +774,7 @@
                             end ) )
             end
           in
-          _interp (____finalCase, fun (_x : int) -> fun (_ : int) -> _x) _n)
+          _interp (____finalCase, fun (_y : int) -> fun (_ : int) -> _y) _n)
     in
     _looper 100 0
   
@@ -900,7 +902,7 @@
       if _x = 0 then _k ()
       else _loop_incr' (_x - 1, fun (_ : unit) -> fun (_x : int) -> _k () (_x + 1))
     in
-    _loop_incr' (_n, fun (_x : unit) -> fun (_x : int) -> _x) 0
+    _loop_incr' (_n, fun (_y : unit) -> fun (_x : int) -> _x) 0
   
   let test_incr' = _test_incr'
   
@@ -914,7 +916,8 @@
         ( Get,
           (),
           fun (_y : int) ->
-            Call (Put, _y + 1, fun (_y : unit) -> _loop_state (_x - 1)) )
+            Call (Put, _y + 1, fun (_y : unit) -> Value _y) >>= fun _ ->
+            _loop_state (_x - 1) )
   
   let loop_state = _loop_state
   
@@ -1366,10 +1369,10 @@
     handler
       {
         value_clause =
-          (fun (_x : 'ty) ->
+          (fun (_y : 'ty) ->
             Value
               (fun (_s : string list) ->
-                begin match _s with [] -> Value _x | _ -> _fail ()
+                begin match _s with [] -> Value _y | _ -> _fail ()
                 end));
         effect_clauses =
           (fun (type a)
@@ -1410,8 +1413,8 @@
             match eff with
             | Decide ->
                 fun (_ : unit) _k ->
-                  _k true >>= fun _b ->
-                  _k false >>= fun _b -> Value (_op (* @ *) _b _b)
+                  (_k true >>= fun _b -> Value (_op (* @ *) _b)) >>= fun _b ->
+                  _k false >>= fun _b -> Value (_b _b)
             | Fail -> fun (_ : unit) _ -> Value []
             | eff' -> fun arg k -> Call (eff', arg, k));
       }
@@ -2969,8 +2972,8 @@
                if _y then _explore (_left, fun (_b : int) -> _k (_op _x _b))
                else _explore (_right, fun (_b : int) -> _k (_op _x _b))
              in
-             _k true >>= fun _b ->
-             _k false >>= fun _b -> Value (_op (* @ *) _b _b)
+             (_k true >>= fun _b -> Value (_op (* @ *) _b)) >>= fun _b ->
+             _k false >>= fun _b -> Value (_b _b)
          end
        in
        let rec _explore (_x, _k) =
@@ -2983,8 +2986,8 @@
                      ((handler
                          {
                            value_clause =
-                             (fun (_x : intlist) ->
-                               Value (fun (_ : intlist) -> _x));
+                             (fun (_y : intlist) ->
+                               Value (fun (_ : intlist) -> _y));
                            effect_clauses =
                              (fun (type a)
                                (type b)
@@ -3111,8 +3114,8 @@
                          _explore (_left, fun (_b : int) -> _k (_op _x _b))
                        else _explore (_right, fun (_b : int) -> _k (_op _x _b))
                      in
-                     _k true >>= fun _b ->
-                     _k false >>= fun _b -> Value (_op (* @ *) _b _b)
+                     (_k true >>= fun _b -> Value (_op (* @ *) _b)) >>= fun _b ->
+                     _k false >>= fun _b -> Value (_b _b)
                  end
                in
                let rec _explore (_x, _k) =
@@ -3125,8 +3128,8 @@
                              ((handler
                                  {
                                    value_clause =
-                                     (fun (_x : intlist) ->
-                                       Value (fun (_ : intlist) -> _x));
+                                     (fun (_y : intlist) ->
+                                       Value (fun (_ : intlist) -> _y));
                                    effect_clauses =
                                      (fun (type a)
                                        (type b)
@@ -3255,8 +3258,8 @@
                      if _y then _explore (_left, fun (_b : int) -> _k (_op _x _b))
                      else _explore (_right, fun (_b : int) -> _k (_op _x _b))
                    in
-                   _k true >>= fun _b ->
-                   _k false >>= fun _b -> Value (_op (* @ *) _b _b) )
+                   (_k true >>= fun _b -> Value (_op (* @ *) _b)) >>= fun _b ->
+                   _k false >>= fun _b -> Value (_b _b) )
          end
        in
        let rec _explore (_x, _k) =
@@ -3267,7 +3270,7 @@
                ((handler
                    {
                      value_clause =
-                       (fun (_x : intlist) -> Value (fun (_ : int) -> _x));
+                       (fun (_y : intlist) -> Value (fun (_ : int) -> _y));
                      effect_clauses =
                        (fun (type a)
                          (type b)
@@ -3393,8 +3396,9 @@
                              else
                                _explore (_right, fun (_b : int) -> _k (_op _x _b))
                            in
-                           _k true >>= fun _b ->
-                           _k false >>= fun _b -> Value (_op (* @ *) _b _b) )
+                           (_k true >>= fun _b -> Value (_op (* @ *) _b))
+                           >>= fun _b ->
+                           _k false >>= fun _b -> Value (_b _b) )
                  end
                in
                let rec _explore (_x, _k) =
@@ -3405,7 +3409,7 @@
                        ((handler
                            {
                              value_clause =
-                               (fun (_x : intlist) -> Value (fun (_ : int) -> _x));
+                               (fun (_y : intlist) -> Value (fun (_ : int) -> _y));
                              effect_clauses =
                                (fun (type a)
                                  (type b)
@@ -3537,7 +3541,7 @@
          end
        in
        _explore
-         (_tester _m, fun (_x : int) -> fun (_ : int) -> Cons (_x, Nil))
+         (_tester _m, fun (_y : int) -> fun (_ : int) -> Cons (_y, Nil))
          (( ~- ) 1))
   
   let test_leaf_state_update_merged_handler =
@@ -3574,7 +3578,7 @@
                  end
                in
                _explore
-                 (____t, fun (_x : int) -> fun (_ : int) -> Cons (_x, Nil))
+                 (____t, fun (_y : int) -> fun (_ : int) -> Cons (_y, Nil))
                  (( ~- ) 1)))
     in
     _looper 100 0

@@ -245,13 +245,9 @@ and optimize_rec_definitions state defs =
   Assoc.map (fun abs -> optimize_abstraction state abs) defs
 
 and cast_expression state expr coer =
-  match (expr.term, coer.term) with
-  | _, _
-    when TyCoercion.is_trivial_ty_coercion coer
-         && state.config.eliminate_coercions ->
-      (* Elim-Co-Val *)
-      expr
-  | _, _ -> Term.castExp (expr, coer)
+  if TyCoercion.is_trivial_ty_coercion coer && state.config.eliminate_coercions
+  then (* Elim-Co-Val *) expr
+  else Term.castExp (expr, coer)
 
 and cast_computation state comp coer =
   match (comp.term, coer.term) with
@@ -298,8 +294,6 @@ and cast_abstraction state { term = pat, comp; _ } coer =
 
 and bind_computation state comp bind =
   match comp.term with
-  | Term.Bind (comp, abs) ->
-      bind_computation state comp (bind_abstraction state abs bind)
   | Term.Call (eff, expr, abs) ->
       Term.call (eff, expr, bind_abstraction state abs bind)
   | _ -> (
@@ -598,7 +592,6 @@ and reduce_computation' state comp =
         (optimize_computation state
            (Term.handle (expr, cast_computation state comp drty_coer1)))
         drty_coer2
-  | Term.Match (expr, [ abs ]) -> beta_reduce state abs expr
   | Term.Match (({ term = Term.Const _; _ } as c), abs)
   | Term.Match (({ term = Term.Variant _; _ } as c), abs) -> (
       match reduce_constant_match state c abs with Some t -> t | None -> comp)
