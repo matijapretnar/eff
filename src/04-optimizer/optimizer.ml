@@ -436,11 +436,6 @@ and cast_expression state expr coer =
 
 and cast_computation state comp coer =
   match (comp.term, coer.term) with
-  | _, _
-    when TyCoercion.is_trivial_dirty_coercion coer
-         && state.config.eliminate_coercions ->
-      (* Elim-Co-Comp *)
-      comp
   | Term.Bind (comp, abs), (_, dcoer) when state.config.push_coercions ->
       (* Push-Co-Do *)
       let ty1, _ = comp.ty in
