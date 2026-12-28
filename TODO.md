@@ -43,24 +43,24 @@ found that on the community suite:
 - With-Let-Fun changes only `parsing_dollars`, and shared Varying only
   `triples`, both with no measurable speed-up;
 - all the speed-up comes from the rules of the OOPSLA paper, together with
-  sequencing into `let` and `match`.
+  sequencing into `let` and `match`. Later, disabling either kind of sequencing
+  alone changed the instruction counts by at most 1%, so both are removed.
 
 So the new branch drops lifted continuations, static arguments and extract as a
-generic rewrite, and keeps `--disable` and `bench.py --ablation`. Still open:
-use the rule counts below to decide whether With-Let-Fun stays. Mutual
+generic rewrite, and keeps `--disable` and `bench.py --ablation`. Mutual
 recursion stays, and shared Varying is removed.
 
-### Count how often each rule applies
+### Decide whether two more rules stay
 
-In addition to the ablation, count how many times each rule applies when
-compiling each benchmark. Count each rule on its own, not by the groups of
-`--disable`: about 41 rules, such as each Push-Co-* rule, Fixed and Varying
-With-Rec-Fun separately, and each Inline-Top site.
+`eff --count-rules` and `bench.py --rule-counts` count how often each rule
+applies, and `--disable` turns off a single rule. A rare rule can be necessary
+because it enables others, so disable it and compare the counts of the other
+rules, the generated code and the instruction counts. Still open:
 
-Then disable the rules with the smallest counts, one at a time, and compare the
-counts of the other rules. A rare rule can be necessary because it enables
-others: for example, one With-Cast can let With-Rec-Fun apply. This
-needs a switch for each single rule, not only for the groups.
+- With-Let-Fun applies only in `handler_sieve` and `parsing_dollars`.
+- Let-Rec-Unused was moved to ExEff because the separate backend for OCaml 5
+  handlers had no such pass. That backend is gone, so the reason no longer
+  holds.
 
 ### `parsing_dollars`
 
@@ -79,18 +79,17 @@ source that keeps `feed` as a handler with state avoids this. Decide whether
 this benchmark needs the speed of pure OCaml before starting it.
 
 A version with the functions at the top level is not optimised at all: no rule
-inlines `sum (fun () -> …)`. Inline-Top applies only to variables and
-constants, to handled calls with one argument, and to functions applied to
-handlers. The measured version defines them locally in `run`, where Let-Val
-inlines the thunks.
+inlines `sum (fun () -> …)`. Inline-Top applies only to top-level handlers and
+to handled calls with one argument. The measured version defines them locally in
+`run`, where Let-Val inlines the thunks.
 
 ### Document the differences from the paper
 
 List what the implementation does that the OOPSLA paper does not, so that the
 paper can describe it or the code can drop it. The known ones: the merge rule
 of the constraint simplifier, pure function types in definitions unless they
-declare their effects, Push-Co-Match, sequencing into `let` and `match`, Eta,
-dead `let rec`, handlers with `finally`, `extract` of entering values,
+declare their effects, Push-Co-Match, NoEff-Eta, dead `let rec`, handlers with
+`finally`, `extract` of entering values,
 specialising top-level functions with caching and sharing, mutual recursion,
 the curried form of Varying (`g x k`), and With-Let-Fun. Varying itself is in
 the paper. The optimiser does not recognise curried calls: the benchmarks pass
