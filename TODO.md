@@ -301,6 +301,49 @@ Source: branch `clean-up-language` (January 2022).
   `bound_vars` (renamed from `pattern_vars`) and `print`. This fits "Check
   exhaustiveness on typed patterns", which needed the same smart constructors.
 
+## Tracing for debugging
+
+Source: a proposal from a chat with Claude (December 2026), not yet confirmed,
+and a reading of the current debug prints. No code is written.
+
+Purpose: show the calls of the mutually recursive functions as a derivation
+tree, so that it is visible where a wrong type or term first appears.
+
+Proposal: one function `span name show_input show_output f` around the bodies
+of the key recursive functions. It prints `name input`, runs `f` with a larger
+indentation, and then prints `=> result`, or `!! exception` before it raises
+the exception again. The printers are passed as functions, so they run only
+when tracing is on. The output is indented plain text on stderr: it is readable
+in a terminal, folds in an editor, and can be searched.
+
+What exists now:
+
+- `Print.debug` is on with `-V 4`. It already indents by `debug_depth`, but
+  nothing calls `open_scope` and `close_scope`, which change the depth, so the
+  output is a flat list.
+- The type checker has live debug prints: `infer.ml`, `constraintSimplifier.ml`
+  and each step of `unify` in `unification.ml`. Some have no useful text
+  ("HER There", "TOPLET").
+- The commented-out prints are only in the optimisers: `optimize_expression`,
+  `optimize_computation` and `beta_reduce` in `optimizer.ml`, and
+  `optimize_term` and `reduce_term'` in `noEffOptimizer.ml`.
+- The printers for terms, types, constraints and NoEff terms are complete.
+
+Open decision: the proposal has a new module `Trace` and an environment variable
+`EFF_TRACE`. The alternative is to put `span` into `Print` in place of
+`open_scope` and `close_scope`, and to keep `-V 4` as the only switch.
+
+1. Add `span` and wrap `infer_expression` and `infer_computation`. Do not wrap
+   `unify`: it is a loop, so its calls do not form a tree.
+2. Test it on a program with a known type error.
+3. Wrap the functions of the two optimisers.
+4. Delete the commented-out prints and the live ones that `span` replaces.
+
+Only if plain text becomes too hard to read: print nested HTML `<details>`
+elements, which a browser can fold. `span` keeps its interface. Rejected:
+Perfetto, because it shows time and not the derivation tree, and JSON lines,
+because plain text is as easy to search.
+
 ## Examples
 
 From `todo.txt`:
