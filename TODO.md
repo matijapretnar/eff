@@ -40,8 +40,9 @@ found that on the community suite:
 
 - lifted continuations, static arguments and mutual recursion change the
   generated code of no benchmark;
-- With-Let-Fun changes only `parsing_dollars`, and shared Varying only
-  `triples`, both with no measurable speed-up;
+- shared Varying changes only `triples`, with no measurable speed-up;
+- With-Let-Fun gives no measurable speed-up either. It stays, because without
+  it the generated code of `handler_sieve` is 5 times larger;
 - all the speed-up comes from the rules of the OOPSLA paper, together with
   sequencing into `let` and `match`. Later, disabling either kind of sequencing
   alone changed the instruction counts by at most 1%, so both are removed.
@@ -49,18 +50,6 @@ found that on the community suite:
 So the new branch drops lifted continuations, static arguments and extract as a
 generic rewrite, and keeps `--disable` and `bench.py --ablation`. Mutual
 recursion stays, and shared Varying is removed.
-
-### Decide whether two more rules stay
-
-`eff --count-rules` and `bench.py --rule-counts` count how often each rule
-applies, and `--disable` turns off a single rule. A rare rule can be necessary
-because it enables others, so disable it and compare the counts of the other
-rules, the generated code and the instruction counts. Still open:
-
-- With-Let-Fun applies only in `handler_sieve` and `parsing_dollars`.
-- Let-Rec-Unused was moved to ExEff because the separate backend for OCaml 5
-  handlers had no such pass. That backend is gone, so the reason no longer
-  holds.
 
 ### `parsing_dollars`
 
@@ -229,6 +218,19 @@ Source: stash on master (6 May 2025).
   handler is inlined now, by Inline-Top.
 - In `handle_computation`, add a case for a nested handler,
   `handle (handle c with h') with h`. The stash did not write the body.
+
+### Only the fuel stops nested specialisations in `handler_sieve`
+
+Source: experiments of 28 December 2026.
+
+The optimiser specialises `primes` again inside its own nested handlers, as
+deep as the fuel allows. The guard of With-Rec-Fun (`specialising`) should stop
+this; why it does not is not known. The specialisations give no speed-up: the
+program is as fast with fuel 1 as with fuel 5. With-Let-Fun and Let-Rec-Unused
+keep the code small for the program as it is written now, but not for similar
+ones. With `primes` defined locally in `run`, the optimiser does not finish in
+25 s, and with a clause that calls `k` once, the code has 49 to 349 KB instead
+of 30 KB.
 
 ### Smaller optimiser ideas
 

@@ -809,7 +809,10 @@ and handle_abstraction state hnd { term = p, c; _ } =
    share [k_H] even if With-Do has given their handlers different return
    clauses. A continuation that a handler clause calls more than once is such
    a [k], and the recursive calls that [extract] has to find are in [M].
-   [k_H] is made only if [N] calls it. *)
+   [k_H] is made only if [N] calls it. The rule is not in the paper. It keeps
+   the generated code small: without it, each call of [k] specialises the
+   functions in [M] again, and nested handlers multiply the copies, as in the
+   benchmark handler_sieve. *)
 and handle_let state hnd expr abs =
   let pat, _ = abs.term in
   match (pat.term, expr.term) with
@@ -1212,6 +1215,9 @@ and reduce_computation' state comp =
             (Term.letVal (fn, Term.abstraction (Term.pVar f fn.ty, c)))
       | None -> assert false)
   | Term.LetRec (defs, c) ->
+      (* With-Rec-Fun often leaves the original function unused. It must be
+         removed here and not in NoEff, because an enclosing handler would
+         otherwise specialise the functions in its body again. *)
       let c' = optimize_computation state c in
       let defs' = keep_used_bindings defs c' in
       if
